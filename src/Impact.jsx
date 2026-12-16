@@ -1,6 +1,6 @@
 import React from 'react'
 import { compareFleets, count } from './analysis.js'
-import { time } from './engine.js'
+
 export function FleetChecks({ cars, jobs }) {
   const scenarios = compareFleets(cars, jobs)
   return (
@@ -101,8 +101,12 @@ export function Outcome({ car, rows, base, forecast, save }) {
             save({ ...car, off: false, start: 0, end: forecast.minutes })
           }
         >
-          Protect all {ref.length} by {time(forecast.minutes)} ·{' '}
-          {forecast.minutes} min →
+          {ref.length === 2
+            ? 'Save both tests'
+            : ref.length === 1
+              ? 'Save this test'
+              : 'Save all ' + ref.length + ' tests'}{' '}
+          · {forecast.minutes} min →
         </button>
       )}
     </div>

@@ -1,7 +1,8 @@
+import { parseWindow } from './scenario.js'
 import { returnPlan, count } from './analysis.js'
 import api, { route } from '@forge/api'
 import { fleet, requests } from './sample.js'
-import { changes, schedule, slot } from './engine.js'
+import { changes, schedule, slot, time } from './engine.js'
 import { loadProject } from './jira.js'
 
 const jiraSearch = (_, options) =>
@@ -51,25 +52,24 @@ export async function analyze(
       'Specify the numeric Jira project ID or explicitly choose sample.',
     )
   if (!fleet.some((c) => c.id === vehicleId)) throw Error('Unknown vehicle')
-  if (!['original', 'withdrawn', '20'].includes(window))
-    throw Error('Choose original, withdrawn or 20.')
+  window = parseWindow(window, vehicleId)
+  const isReturn = window !== 'original' && window !== 'withdrawn'
   const jobs = sample ? requests : await loadProject(request, projectId)
   const cars = fleet.map((c) =>
     c.id !== vehicleId || window === 'original'
       ? c
       : window === 'withdrawn'
         ? { ...c, off: true }
-        : { ...c, end: c.start + 20 },
+        : { ...c, end: c.start + Number(window) },
   )
   const original = schedule(fleet, jobs),
     rows = schedule(cars, jobs)
-  const before =
-    window === '20'
-      ? schedule(
-          fleet.map((c) => (c.id === vehicleId ? { ...c, off: true } : c)),
-          jobs,
-        )
-      : original
+  const before = isReturn
+    ? schedule(
+        fleet.map((c) => (c.id === vehicleId ? { ...c, off: true } : c)),
+        jobs,
+      )
+    : original
   const delta = transition(before, rows)
   const affected = changes(before, rows)
   const focus = issueKey
@@ -120,21 +120,34 @@ export async function analyze(
       alternatives,
     }
   })
+  const selectedCar = cars.find((c) => c.id === vehicleId)
+  const recovery = vehicleId === 'VX-01' ? returnPlan(fleet, jobs) : undefined
+  const selectedSlots = rows
+    .filter((j) => j.at?.car === vehicleId)
+    .map((j) => ({ id: j.id, slot: slot(j.at) }))
   return {
     ...delta,
-    comparison:
-      window === '20'
-        ? 'withdrawn to 20-minute return'
-        : window === 'withdrawn'
-          ? 'original to withdrawn'
-          : 'original unchanged',
+    selectedWindow: selectedCar.off
+      ? 'withdrawn'
+      : time(selectedCar.start) + '–' + time(selectedCar.end),
+    baseline: isReturn ? 'withdrawn' : 'original',
+    selectedSlots,
+    exclusiveScheduled: recovery?.ids.filter((id) =>
+      selectedSlots.some((s) => s.id === id),
+    ),
+    stillMissingFromOriginal: transition(original, rows).newlyUnassigned,
+    comparison: isReturn
+      ? 'withdrawn to ' + window + '-minute return'
+      : window === 'withdrawn'
+        ? 'original to withdrawn'
+        : 'original unchanged',
     source: sample
       ? 'Synthetic sample'
       : 'Jira project ' + projectId + ' · visible last-drive requests',
     fleet: 'Reference vehicles only, unsaved UI edits excluded',
     vehicleId,
     window,
-    recovery: vehicleId === 'VX-01' ? returnPlan(fleet, jobs) : undefined,
+    recovery,
     scheduled: rows.filter((j) => j.at).length,
     total: rows.length,
     changes: affected.slice(0, 30),

@@ -24,7 +24,7 @@ Open [Last Drive](http://127.0.0.1:5175/). No token, Jira tenant or network serv
 
 1. **Compare** shows 24 of 30 scheduled versus 22 for priority-first. Priority-first gives flexible IVI-101 the departing car. Last Drive moves it to VX-02, protecting IVI-103 navigation freeze on VX-01. Inspect the other changes too. Some tests fare worse.
 2. **Schedule → Remove VX-01** drops coverage to 21. IVI-102 and IVI-103 lose eligibility. IVI-104 moves to VX-02, displacing IVI-107. The unassigned list explains each result.
-3. **Restore for 20 min** recovers IVI-102 at 09:00–09:20. IVI-103 cannot start before 09:15 and needs 15 minutes. Coverage becomes 22. Select **Protect all 2 by 09:35** to try the shortest tested window that recovers both exclusive tests.
+3. **Restore for 20 min** recovers IVI-102 at 09:00–09:20. IVI-103 cannot start before 09:15 and needs 15 minutes. Coverage becomes 22. Select **Save both tests · 35 min** to try the shortest tested window that recovers both exclusive tests.
 4. Select a vehicle name, a timeline block or any row in **Requests** to edit and replan. Try changing IVI-102 to 25 minutes. **Review plan** previews the proposal. Sample mode cannot publish.
 
 ## How it works

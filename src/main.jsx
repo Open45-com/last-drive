@@ -432,7 +432,7 @@ function App() {
       try {
         localStorage.removeItem(storage)
       } catch {}
-    if (live) connect({ ...bridge, lookup: undefined })
+    if (live) connect({ ...bridge, saved: undefined, lookup: undefined })
     set(live ? read() : sample)
     source(null)
     go(0)
@@ -447,7 +447,7 @@ function App() {
     lock(true)
     try {
       const jobs = await loadProject(client.request, client.id)
-      connect({ ...client, lookup: linkedLookup(client.invoke) })
+      connect({ ...client, saved: jobs, lookup: linkedLookup(client.invoke) })
       set({ cars: fleet, jobs })
       source(jobs.map((j) => j.id))
       select(jobs[0].id)
@@ -626,7 +626,8 @@ function App() {
           <AskRovo
             bridge={bridge}
             live={live}
-            car={car}
+            cars={cars}
+            jobs={jobs}
             notify={say}
             focus={focus}
             edit={open}

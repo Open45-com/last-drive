@@ -145,8 +145,35 @@ try {
     .locator('.risk')
     .getByText('AUTO-33 · Taylor', { exact: false })
     .waitFor()
-  await app.getByText('Protect all 2 by 09:35').click()
+  const askWindow = async (value) => {
+    const opened = p.waitForEvent('console', (m) =>
+      m.text().startsWith('mock:drive-coordinator'),
+    )
+    await button('Ask Rovo ↗').click()
+    await opened
+    const prompt = calls.pop()
+    assert.ok(
+      prompt.includes(
+        'projectId 10203, vehicleId VX-01 and window "' + value + '"',
+      ),
+    )
+    assert.ok(
+      prompt.includes(
+        'Compare withdrawal with the selected ' + value + '-minute return',
+      ),
+    )
+    if (value !== '20') assert.doesNotMatch(prompt, /20-minute return/)
+  }
+  await askWindow('20')
+  await app.getByText('Save both tests · 35 min').click()
   await app.getByText('All original exclusive tests recovered.').waitFor()
+  await app.locator('.rovo').getByText('VX-01 · 35 min · 09:00–09:35').waitFor()
+  await askWindow('35')
+  await capture('return35')
+  await app.locator('.car').first().click()
+  await app.getByLabel('Until').selectOption('25')
+  await button('Save & replan').click()
+  await askWindow('25')
   await button('Use original 45 min').click()
   await button('Compare').click()
   await app.getByText('Without VX-05').waitFor()
@@ -155,16 +182,27 @@ try {
   const opened = p.waitForEvent('console', (m) =>
     m.text().startsWith('mock:drive-coordinator'),
   )
-  await app.getByText('Ask Rovo').click()
+  await button('Ask Rovo ↗').click()
   await opened
   assert.match(calls.pop(), /drive-coordinator .*projectId 10203/)
   await app.locator('.openGraph').click()
   await app.getByText('Owner · Morgan').waitFor()
   await button('Cancel').click()
+  await app.locator('.car').nth(1).click()
+  await app.getByLabel('Remove from fleet').check()
+  await button('Save & replan').click()
+  await app.getByText(/Custom fleet/).waitFor()
+  assert.ok(await button('Ask Rovo ↗').isDisabled())
+  await app.locator('.car').nth(1).click()
+  await app.getByLabel('Remove from fleet').uncheck()
+  await button('Save & replan').click()
+  assert.ok(await button('Ask Rovo ↗').isEnabled())
   await app.locator('.block').first().click()
   await app.getByLabel('Duration').selectOption('50')
   await button('Save & replan').click()
   await app.locator('.queue').getByText('AUTO-2', { exact: true }).waitFor()
+  assert.ok(await button('Ask Rovo ↗').isDisabled())
+  await app.getByText(/Edited requests/).waitFor()
   await button('Load Jira').click()
   await button('Reload project').click()
   await app.getByText('AUTO-32 · Morgan').waitFor()
