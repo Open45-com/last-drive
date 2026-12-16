@@ -6,7 +6,7 @@ The [Codegeist rules](https://codegeist2026.devpost.com/rules) weight five crite
 
 | Criterion | Evidence in this build | Remaining risk |
 | --- | --- | --- |
-| Technological implementation | Two deterministic schedulers, a bounded relocation pass, assignment validation, real Jira SDK, Rovo actions, Graph resolver and read-only MCP handler. | Fresh-site consent and the latest proposal delivery changes still need live verification. |
+| Technological implementation | Two deterministic schedulers, a bounded relocation pass, assignment validation, real Jira SDK, Rovo actions, Graph resolver and read-only MCP handler. | Fresh-site consent, practice creation and delivery failure cases still need live verification. |
 | Design | Jira-first entry, explicit source labels, compact 850px timeline, editable requests, distinct loss and recovery states. | Browser tests simulate the iframe. Check actual project navigation and dialog height. |
 | Potential impact | The coordinator can request 35 minutes instead of guessing whether 20 will be enough. The planner names the affected tests and displaced bookings. | Reference fleet and seeded data only. No measured labor, defect-cost or delivery savings. |
 | Innovation | Compute the shortest successful five-minute return window, then model a separate withdrawal for every available car. The comparison shows gains and losses. | The heuristic does not prove a global optimum or handle concurrent technicians. |
@@ -52,9 +52,13 @@ In the repository, run `npm ci`, `npm test`, `npm run build` and `npm run dev`. 
 
 ## Central development-site results
 
-Central setup reported a live 2.4.0 practice preview in a project without tagged work and deliberately stopped before creation. Live Rovo correctly described the 35-minute return, including displaced AUTO-7. Graph supplied linked results for AUTO-2 and AUTO-3. AUTO-7 used Jira REST fallback. This does not establish a full cross-site installation. Central setup separately verified remote-backed Forge CLI 16.2.0 lint and deployment with app.rovo in a scratch copy.
+**2.5.0 · Confirmed proposal.** Central setup reviewed the 35-minute VX-01 return for the synthetic 2026-12-17 shift and posted through Last Drive to AUTO-1. The app showed a green verified receipt. Central setup inspected Jira comment **84901** and confirmed its plan header and all 30 request entries. Those entries include 23 scheduled requests and seven unassigned in the reference calculation. The comment proposes a shift and reserves no vehicles.
 
-Local tests exercise date shortcuts, stale imports, duplicate confirmation, ambiguous transport failures, exact Jira comment ID and body verification, and the focused comment link in an 850px mock host. Practice writes and the revised delivery flow still require authorized live testing. No reservation is created.
+**Practice preview.** Central setup independently verified the read-only preview in SHOP, a project without tagged requests, and deliberately stopped before creating any issues. This confirms the preview path only. The earlier 2.4.0 development check also stopped at preview.
+
+**Integrations.** Live Rovo correctly described the 35-minute return, including displaced AUTO-7. Graph supplied linked results for AUTO-2 and AUTO-3. AUTO-7 used Jira REST fallback. This does not establish a full cross-site installation. Central setup separately verified remote-backed Forge CLI 16.2.0 lint and deployment with app.rovo in a scratch copy.
+
+Local tests exercise date shortcuts, stale imports, duplicate confirmation, ambiguous transport failures, exact Jira comment ID and body verification, and the focused comment link in an 850px mock host. The local 35-minute regression checks all request keys at 30 and 100 rows, rejects a read-back missing the final row and verifies a subsequent complete read without a second POST. Practice creation, partial failures, duplicate protection and the focused comment link still need independent live checks.
 
 ## Bonus evidence still needed
 

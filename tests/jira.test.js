@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import { loadProject, proposal } from '../src/jira.js'
 import { publish, validDate, localDate } from '../src/delivery.js'
 import { schedule } from '../src/engine.js'
-import { fleet } from '../src/sample.js'
+import { fleet, requests } from '../src/sample.js'
+import { jiraFields } from '../src/practice.js'
 const issue = {
   key: 'LAB-5',
   fields: {
@@ -29,9 +30,9 @@ test('real calendar dates and device-local shortcuts across month and year bound
   assert.equal(localDate(1, new Date(2028, 1, 28, 23, 59)), '2028-02-29')
   assert.equal(localDate(1, new Date(2026, 11, 31, 23, 59)), '2027-01-01')
 })
-async function setup() {
-  const saved = await loadProject(async () => response({ issues: [issue] }), 42)
-  const state = { issues: [issue], calls: [], marker: null }
+async function setup(issues = [issue]) {
+  const saved = await loadProject(async () => response({ issues }), 42)
+  const state = { issues, calls: [], marker: null }
   const request = async (url, opts) => {
     state.calls.push(url)
     if (url.endsWith('/jql')) {
@@ -51,8 +52,8 @@ async function setup() {
   }
   state.args = {
     confirmed: true,
-    imported: ['LAB-5'],
-    target: 'LAB-5',
+    imported: saved.map((j) => j.id),
+    target: saved[0].id,
     saved,
     projectId: 42,
     cars: fleet,
@@ -189,4 +190,41 @@ test('duplicate protection must persist before a post, and a failed read never t
   )
   assert.equal((await publish(s.args)).state, 'verified')
   assert.equal(s.calls.filter((path) => path.endsWith('/comment')).length, 1)
+})
+
+test('35-minute receipt covers every request through the 100-item limit and detects a missing final line', async () => {
+  for (const size of [30, 100]) {
+    const issues = Array.from({ length: size }, (_, i) => {
+      const fields = jiraFields(requests[i % requests.length])
+      return {
+        key: 'LAB-' + (i + 1),
+        id: String(i + 1),
+        fields: { ...fields, priority: { name: fields.priority } },
+      }
+    })
+    const s = await setup(issues)
+    const cars = fleet.map((c) => (c.id === 'VX-01' ? { ...c, end: 35 } : c))
+    const rows = schedule(cars, s.args.saved)
+    const args = { ...s.args, rows, cars, date: '2026-12-17' }
+    if (size === 30) {
+      assert.equal(rows.filter((j) => j.at).length, 23)
+      assert.ok(!rows.find((j) => j.id === 'LAB-7').at)
+    }
+    assert.equal((await publish(args)).state, 'verified')
+    const lines = s.body.content.map((p) => p.content[0].text)
+    assert.equal(lines.length, size + 1)
+    assert.match(lines[0], /Proposed test plan · 2026-12-17/)
+    assert.deepEqual(
+      new Set(lines.slice(1).map((line) => line.split(' · ')[0])),
+      new Set(args.imported),
+    )
+    s.read = {
+      id: '712',
+      body: { ...s.body, content: s.body.content.slice(0, -1) },
+    }
+    assert.equal((await publish(args)).state, 'unverified')
+    s.read = null
+    assert.equal((await publish(args)).state, 'verified')
+    assert.equal(s.calls.filter((path) => path.endsWith('/comment')).length, 1)
+  }
 })

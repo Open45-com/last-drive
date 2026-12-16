@@ -54,7 +54,7 @@ The browser tests use installed Google Chrome, or set `$env:BROWSER_CHANNEL = 'm
 
 ## Forge development path
 
-Central setup registered the app. Preserve the existing manifest ID. Central setup tested a development installation. Cross-site installation, distribution and live proposal delivery remain unverified.
+Central setup registered the app. Preserve the existing manifest ID. Central setup tested a development installation. Central setup verified the 2.5.0 proposal receipt and Jira comment 84901 on AUTO-1. The SHOP practice check stopped at preview. Cross-site installation, distribution and practice writes remain unverified.
 
 1. Central setup manages the authenticated Forge installation following [Forge setup](https://developer.atlassian.com/platform/forge/getting-started/). See JIRA-DEMO.md for the hand-off.
 2. Open **Last Drive** in the [Jira project page](https://developer.atlassian.com/platform/forge/manifest-reference/modules/jira-project-page/). The project page automatically loads Jira. Empty or inaccessible projects offer explicit sample mode. To test live import, prepare issues in one project with two labels each, for example `last-drive` and `ld-20-eu-42-h3-0-45`.
@@ -70,4 +70,4 @@ The registered manifest includes [app.rovo discovery metadata](https://developer
 
 ## Submission readiness
 
-The [event rules](https://codegeist2026.devpost.com/rules) require an installable Forge app, judge access and setup instructions, a description and a public YouTube demo. Keep the video under five minutes. Before submission, verify a clean installation, live import, cancellation, denied permissions, a confirmed comment and MCP discovery on a sandbox site. The local demo alone is insufficient. See [sprint evidence](EVIDENCE.md) for the local controls and open proof gaps.
+The [event rules](https://codegeist2026.devpost.com/rules) require an installable Forge app, judge access and setup instructions, a description and a public YouTube demo. Keep the video under five minutes. Before submission, verify a clean installation, cancellation, denied permissions and current MCP discovery on a separate sandbox site. The local demo alone is insufficient. See [sprint evidence](EVIDENCE.md) for the local controls and open proof gaps.
