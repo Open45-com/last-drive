@@ -1,8 +1,7 @@
-import { schedule } from './engine.js'
+import { schedule, comparePlans, coverage } from './engine.js'
 
 export const assigned = (rows) => rows.filter((j) => j.at)
 export const count = (rows) => assigned(rows).length
-const unique = (rows) => assigned(rows).filter((j) => j.only)
 export function compareFleets(cars, jobs) {
   const scenarios = [
     ['Current fleet', cars],
@@ -14,20 +13,23 @@ export function compareFleets(cars, jobs) {
       ]),
   ]
   return scenarios.map(([name, vehicles]) => {
-    const stats = (mode) => {
-      const rows = schedule(vehicles, jobs, mode)
-      return {
-        total: count(rows),
-        exclusive: unique(rows).length,
-        p1: count(rows.filter((j) => j.priority === 1)),
-      }
+    const { selected, first, useFirst } = comparePlans(vehicles, jobs)
+    return {
+      name,
+      protect: coverage(selected),
+      first: coverage(first),
+      useFirst,
     }
-    return { name, protect: stats('protect'), first: stats('first') }
   })
 }
 
 // Test every five-minute return window. More time can change greedy ordering, so do not binary search.
-export function returnPlan(cars, jobs, vehicleId = 'VX-01') {
+export function returnPlan(
+  cars,
+  jobs,
+  vehicleId = 'VX-01',
+  includeBaseline = false,
+) {
   const car = cars.find((c) => c.id === vehicleId)
   if (!car) throw Error('Unknown vehicle')
   const run = (minutes) =>
@@ -59,6 +61,9 @@ export function returnPlan(cars, jobs, vehicleId = 'VX-01') {
     }
   return {
     ids,
+    ...(includeBaseline
+      ? { baseline: assigned(original).map((j) => j.id) }
+      : {}),
     minutes,
     short: saved(short),
     withdrawn: count(run(0)),

@@ -22,11 +22,14 @@ export function FleetChecks({ cars, jobs }) {
           </tr>
         </thead>
         <tbody>
-          {scenarios.map(({ name, protect, first }) => {
+          {scenarios.map(({ name, protect, first, useFirst }) => {
             const diff = protect.total - first.total
             return (
               <tr key={name}>
-                <th>{name}</th>
+                <th>
+                  {name}
+                  {useFirst && <small>Priority-first selected</small>}
+                </th>
                 {['exclusive', 'p1', 'total'].map((key) => (
                   <td key={key}>
                     <strong>{protect[key]}</strong> / {first[key]}

@@ -127,9 +127,7 @@ function repair(plan, sorted) {
   }
 }
 
-export function schedule(cars, jobs, mode = 'protect') {
-  validate(cars, jobs)
-  const details = jobs.map((j) => options(cars, j))
+function candidate(cars, jobs, details, mode) {
   const plan = []
   const sorted = [...details].sort(
     (a, b) =>
@@ -163,6 +161,42 @@ export function schedule(cars, jobs, mode = 'protect') {
           : reason,
     }
   })
+}
+
+export function coverage(rows) {
+  const booked = rows.filter((j) => j.at)
+  return {
+    p1: booked.filter((j) => j.priority === 1).length,
+    exclusive: booked.filter((j) => j.only).length,
+    total: booked.length,
+  }
+}
+
+export function dominates(a, b) {
+  const metrics = ['p1', 'exclusive', 'total']
+  return metrics.every((k) => a[k] >= b[k]) && metrics.some((k) => a[k] > b[k])
+}
+
+export function comparePlans(cars, jobs) {
+  validate(cars, jobs)
+  const details = jobs.map((j) => options(cars, j))
+  const first = candidate(cars, jobs, details, 'first')
+  const scarce = candidate(cars, jobs, details, 'protect')
+  const useFirst = dominates(coverage(first), coverage(scarce))
+  return { first, scarce, selected: useFirst ? first : scarce, useFirst }
+}
+
+export function schedule(cars, jobs, mode = 'protect') {
+  if (mode === 'first') {
+    validate(cars, jobs)
+    return candidate(
+      cars,
+      jobs,
+      jobs.map((j) => options(cars, j)),
+      'first',
+    )
+  }
+  return comparePlans(cars, jobs).selected
 }
 
 export function changes(before, after) {

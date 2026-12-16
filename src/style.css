@@ -1097,3 +1097,50 @@ dialog footer {
 .diff strong[data-kind='Moved'] {
   color: #245789;
 }
+
+.risk {
+  border-color: #e7cfaf;
+}
+.risk header {
+  background: #fff8ee;
+  min-height: 44px;
+  padding: 12px 18px;
+}
+.risk small {
+  margin: 0;
+}
+.risk button {
+  display: grid;
+  width: 100%;
+  grid-template-columns: 1.25fr 0.65fr 1.45fr;
+  gap: 10px;
+  padding: 11px 18px;
+  border-radius: 0;
+  border-top: 1px solid #f1e5d5;
+  font-size: 12px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.risk button span {
+  font-weight: 450;
+}
+.risk button small {
+  font-weight: 550;
+  color: #365777;
+}
+.risk > small {
+  padding: 8px 18px;
+}
+@media (max-width: 720px) {
+  .risk header {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .risk button {
+    grid-template-columns: 1fr auto;
+  }
+  .risk button small {
+    grid-column: 1/-1;
+  }
+}

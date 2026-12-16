@@ -1,5 +1,4 @@
 import React, { useEffect, useState } from 'react'
-import { contextFor } from './contextData.js'
 
 export function Context({ bridge, job, compact = false }) {
   const [result, set] = useState({
@@ -8,7 +7,7 @@ export function Context({ bridge, job, compact = false }) {
   })
   useEffect(() => {
     let active = true
-    contextFor(bridge.invoke, job).then((value) => {
+    bridge.lookup(job).then((value) => {
       if (active) set(value)
     })
     return () => {
@@ -42,6 +41,34 @@ export function Context({ bridge, job, compact = false }) {
         </div>
       ))}
     </aside>
+  )
+}
+
+export function AtRisk({ rows, bridge, edit }) {
+  return (
+    <article className="risk">
+      <header>
+        <h2>Tests at risk · {rows.length}</h2>
+        <small>Compared with VX-01 available until 09:45</small>
+      </header>
+      {rows.slice(0, 3).map((j) => (
+        <button key={j.id} onClick={() => edit(j)}>
+          <span>
+            <b>{j.id}</b> · {j.title}
+          </span>
+          <strong className={j.status === 'No slot' ? 'bad' : 'warn'}>
+            {j.status === 'No slot' ? 'No eligible slot' : 'Displaced'}
+          </strong>
+          <Context bridge={bridge} job={j} compact />
+        </button>
+      ))}
+      {rows.length > 3 && (
+        <small>
+          Showing three requests. Open other unassigned requests for linked
+          work.
+        </small>
+      )}
+    </article>
   )
 }
 

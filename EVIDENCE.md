@@ -27,6 +27,20 @@ The fixture uses the same 30 requests and windows on each side. Each cell is Las
 
 Without VX-05, one more exclusive request fits at the cost of one fewer test overall. Both plans cover six P1 requests. The product exposes that tradeoff in Compare. With VX-01 restored for 20 minutes the total is 22. Both original exclusive requests fit at 35 minutes. Increasing navigation duration by five minutes moves that threshold to 40. When no tested return can fit all required work, the app offers no guarantee.
 
+## Selection safeguard
+
+For each input, construct the unchanged priority-first schedule and the scarcity-oriented schedule with relocation. Select priority-first only if it is at least as good on P1, single-vehicle and total counts, and strictly better on one or more. Otherwise keep the scarcity-oriented plan. Compare highlights when this safeguard selected priority-first. This compares two heuristics and does not establish global optimality.
+
+The local 30-request fixture covers 16 availability subsets of the other four vehicles crossed with VX-01 withdrawn or available for 5 through 45 minutes in five-minute increments. All 160 inputs are equally weighted, including empty fleets. Priority-first replaced the original candidate 30 times.
+
+| Selected vs priority-first | More | Equal | Fewer |
+| --- | ---: | ---: | ---: |
+| P1 tests | 32 | 128 | 0 |
+| Single-vehicle tests | 53 | 107 | 0 |
+| All scheduled tests | 37 | 101 | 22 |
+
+In all 22 cases with lower overall coverage, at least one other measure improved. The tests also change vehicle IDs, fleet size, hardware, priority, duration and region on 100 additional generated inputs. These comparisons use local synthetic data. They are not live tenant measurements.
+
 ## Reproduce locally
 
 In the repository, run `npm ci`, `npm test`, `npm run build` and `npm run dev`. In a second terminal run `npm run test:ui` with installed Chrome. The packaged test intercepts every browser request locally and exercises the actual Forge bridge bundle under a simulated host, with 30 synthetic AUTO-style requests and linked IDs. These IDs do not attest to tenant contents. The standalone test uses port 5175.
@@ -34,7 +48,7 @@ In the repository, run `npm ci`, `npm test`, `npm run build` and `npm run dev`. 
 - The Node tests exercise both exported action handlers through the Forge API boundary with a mocked viewer. They also invoke the resolver through the actual Forge resolver wrapper with a simulated authenticated principal and HTTP response. Permission failures discard partial Graph data.
 - The hosted UI test covers the 850px project view, comparison, confirmation and rejection, a duration edit, reload, no results, denied import, REST fallback and Rovo sidebar launch. No real tenant call or AI response is simulated as proof of eligibility.
 - **Central retest** after rebuilding and deploying the new resolver binding, open the project and inspect Linked work. A successful Graph call logs last-drive.graph with status 200, reason success and a count. Confirm a positive count and match the linked key and owner to the source issue. A zero count means no visible nodes. HTTP, GraphQL, missing-context and transport failures are distinct. Logs use allowlisted fields and classifications only. They exclude issue IDs, summaries, owners, ARIs, raw errors, query text and payloads.
-- The [Forge viewer API](https://developer.atlassian.com/platform/forge/apis-reference/ui-api-bridge/requestTeamworkGraph/) uses api.asUser().requestTeamworkGraph in the backend. The resolver parses the HTTP response once and reads data.jiraWorkItemHierarchy.edges[].node. It builds the ARI from invocation context and the numeric Jira issue ID. No direct object lookup, browser gateway fetch or app impersonation is used.
+- The [Forge viewer API](https://developer.atlassian.com/platform/forge/apis-reference/ui-api-bridge/requestTeamworkGraph/) uses api.asUser().requestTeamworkGraph in the backend. The resolver requests only data.jiraWorkItemHierarchy.edges[].node.id, accepts same-site issue ARIs or numeric IDs, deduplicates up to five results and uses one viewer-scoped [Jira bulk fetch](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issues/#api-rest-api-3-issue-bulkfetch-post) for summary, type and assignee. The count is the number of visible hydrated results. Graph failures and hydration failures use distinct static reasons. The strip, editor and at-risk rows share one lookup per issue per import. Reload to refresh the snapshot. It builds the ARI from invocation context and the numeric Jira issue ID. No direct object lookup, browser gateway fetch or app impersonation is used.
 
 ## Bonus evidence still needed
 

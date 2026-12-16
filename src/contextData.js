@@ -9,7 +9,9 @@ export async function contextFor(invoke, job) {
       return {
         ...data,
         message:
-          'Teamwork Graph · linked work' + (data.more ? ' · first 5' : ''),
+          'Teamwork Graph links · Jira details' +
+          (data.more ? ' · up to 5' : '') +
+          (data.partial ? ' · partial results' : ''),
       }
     if (data?.source === 'graph' && !job.fallback?.length)
       return {
@@ -32,5 +34,15 @@ function fallback(job, reason) {
     source: 'jira',
     items: job.fallback || [],
     message: reason + ' · Jira REST links from import',
+  }
+}
+
+// Per-import only. Share in-flight work across the strip, risk list and editor.
+export function linkedLookup(invoke) {
+  const lookups = new Map()
+  return (job) => {
+    if (!lookups.has(job.issueId))
+      lookups.set(job.issueId, contextFor(invoke, job))
+    return lookups.get(job.issueId)
   }
 }

@@ -1,6 +1,7 @@
+import { linkedLookup } from './contextData.js'
 import { FleetChecks, Outcome } from './Impact.jsx'
 import { returnPlan } from './analysis.js'
-import { AskRovo, Context } from './Context.jsx'
+import { AskRovo, Context, AtRisk } from './Context.jsx'
 import React, { useState, useEffect, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
@@ -24,7 +25,7 @@ import {
 import '@fontsource-variable/inter/index.css'
 import '@fontsource/ibm-plex-mono/latin-500.css'
 import { fleet, requests } from './sample'
-import { schedule, time, changes, slot, validate } from './engine'
+import { schedule, comparePlans, time, changes, slot, validate } from './engine'
 import { loadProject, proposal, publish } from './jira'
 import Vehicle from './Vehicle'
 import './style.css'
@@ -289,7 +290,7 @@ function Diff({ delta }) {
   )
 }
 const count = (rows) => rows.filter((j) => j.at).length
-function Compare({ rows, base, cars, jobs }) {
+function Compare({ rows, base, cars, jobs, useFirst }) {
   const protectedJobs = rows.filter(
     (j) =>
       j.at &&
@@ -302,6 +303,12 @@ function Compare({ rows, base, cars, jobs }) {
       <header>
         <h2>Same fleet, same requests</h2>
       </header>
+      {useFirst && (
+        <p className="insight">
+          Priority-first was selected. It improves at least one of P1,
+          single-vehicle or total coverage without reducing the others.
+        </p>
+      )}
       {protectedJobs.length > 0 && (
         <p className="insight">
           Only VX-01 can run{' '}
@@ -316,7 +323,9 @@ function Compare({ rows, base, cars, jobs }) {
         issue key. Last Drive puts single-vehicle tests first within each
         priority, then tests with fewer start options. Both take the earliest
         free slot. Last Drive then tries moving one booking to fit a
-        single-vehicle test without dropping another test.
+        single-vehicle test without dropping another test. Priority-first wins
+        if it improves any of the three coverage counts without reducing
+        another.
       </p>
       {[
         ['All requests', () => true],
@@ -392,8 +401,11 @@ function App() {
           entry('failed')
         })
   }, [])
-  const rows = schedule(cars, jobs),
-    base = schedule(cars, jobs, 'first')
+  const {
+    selected: rows,
+    first: base,
+    useFirst,
+  } = React.useMemo(() => comparePlans(cars, jobs), [cars, jobs])
   const car = cars[0],
     lost = rows.filter((j) => !j.at)
   const close = () => {
@@ -420,6 +432,7 @@ function App() {
       try {
         localStorage.removeItem(storage)
       } catch {}
+    if (live) connect({ ...bridge, lookup: undefined })
     set(live ? read() : sample)
     source(null)
     go(0)
@@ -434,6 +447,7 @@ function App() {
     lock(true)
     try {
       const jobs = await loadProject(client.request, client.id)
+      connect({ ...client, lookup: linkedLookup(client.invoke) })
       set({ cars: fleet, jobs })
       source(jobs.map((j) => j.id))
       select(jobs[0].id)
@@ -478,7 +492,20 @@ function App() {
       (j.id + ' ' + j.title).toLowerCase().includes(q.toLowerCase()),
   )
   const remaining = car.end - car.start
-  const forecast = React.useMemo(() => returnPlan(cars, jobs), [cars, jobs])
+  const forecast = React.useMemo(
+    () => returnPlan(cars, jobs, 'VX-01', true),
+    [cars, jobs],
+  )
+  const risks =
+    live && (car.off || car.end < 45)
+      ? rows
+          .filter((j) => !j.at && forecast.baseline.includes(j.id))
+          .sort(
+            (a, b) =>
+              Number(b.status === 'No slot') - Number(a.status === 'No slot') ||
+              a.priority - b.priority,
+          )
+      : []
   const focus =
     jobs.find((j) => forecast.ids.includes(j.id) && j.links?.length) ||
     jobs.find((j) => j.links?.length) ||
@@ -664,6 +691,9 @@ function App() {
                 </div>
               </div>
             </div>
+            {risks.length > 0 && (
+              <AtRisk rows={risks} bridge={bridge} edit={open} />
+            )}
             {delta && (
               <article className="changes" aria-live="polite">
                 <header>
@@ -745,7 +775,13 @@ function App() {
           </article>
         )}
         {tab === 2 && (
-          <Compare rows={rows} base={base} cars={cars} jobs={jobs} />
+          <Compare
+            useFirst={useFirst}
+            rows={rows}
+            base={base}
+            cars={cars}
+            jobs={jobs}
+          />
         )}
       </main>
       {modal === 'refresh' ? (

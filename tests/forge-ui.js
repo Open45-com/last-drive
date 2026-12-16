@@ -70,19 +70,21 @@ try {
         if (method === 'invoke') {
           if (
             args.functionKey !== 'linked-defects' ||
-            args.payload.issueId !== '2'
+            !['2', '3', '7'].includes(args.payload.issueId)
           )
             throw Error('Bad Graph call')
+          window.graphCalls ??= []
+          window.graphCalls.push(args.payload.issueId)
           if (window.mode === 'graphDenied')
             return { source: 'unavailable', items: [] }
           return {
             source: 'graph',
             items: [
               {
-                key: 'AUTO-32',
+                key: 'AUTO-' + (30 + Number(args.payload.issueId)),
                 type: 'Bug',
                 summary: 'Display timeout',
-                owner: 'Morgan',
+                owner: args.payload.issueId === '2' ? 'Morgan' : 'Taylor',
               },
             ],
           }
@@ -119,9 +121,30 @@ try {
   await button('Cancel').click()
   await button('Remove VX-01').click()
   await app.getByText('4 affected', { exact: false }).waitFor()
+  await app
+    .locator('.risk')
+    .getByText('AUTO-33 · Taylor', { exact: false })
+    .waitFor()
+  assert.equal(await app.locator('.risk button').count(), 3)
+  assert.deepEqual(await frame.evaluate(() => window.graphCalls), [
+    '2',
+    '3',
+    '7',
+  ])
   await capture('lost')
   await button('Restore for 20 min').click()
   await app.getByText('Still at risk: AUTO-3').waitFor()
+  assert.equal(
+    await app
+      .locator('.risk')
+      .getByText('AUTO-32 · Morgan', { exact: false })
+      .count(),
+    0,
+  )
+  await app
+    .locator('.risk')
+    .getByText('AUTO-33 · Taylor', { exact: false })
+    .waitFor()
   await app.getByText('Protect all 2 by 09:35').click()
   await app.getByText('All original exclusive tests recovered.').waitFor()
   await button('Use original 45 min').click()
