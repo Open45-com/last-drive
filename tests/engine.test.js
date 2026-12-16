@@ -16,7 +16,7 @@ test('identical inputs, both strategies valid, baseline displaces navigation', (
   assert.equal(original[0].at.car, 'VX-02')
   assert.deepEqual(schedule(fleet, [...requests].reverse()).reverse(), original)
 })
-test('withdrawal separates eligibility, movement and displacement without mutation', () => {
+test('withdrawal separates eligibility, movement and displacement without mutation', async () => {
   const snapshot = JSON.stringify([fleet, requests, original])
   const delta = withdraw(fleet, requests, 'VX-01')
   assert.deepEqual(
@@ -28,8 +28,11 @@ test('withdrawal separates eligibility, movement and displacement without mutati
       ['IVI-107', 'Displaced'],
     ],
   )
-  assert.deepEqual(simulate({ vehicleId: 'VX-01' }).changes, delta)
-  assert.throws(() => simulate({ vehicleId: 'unknown' }))
+  assert.deepEqual(
+    (await simulate({ projectId: 'sample', vehicleId: 'VX-01' })).changes,
+    delta,
+  )
+  await assert.rejects(simulate({ projectId: 'sample', vehicleId: 'unknown' }))
   assert.equal(JSON.stringify([fleet, requests, original]), snapshot)
 })
 test('20 minutes recovers only CarPlay, including exact end boundary', () => {

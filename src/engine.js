@@ -121,6 +121,7 @@ export function schedule(cars, jobs, mode = 'protect') {
     return {
       ...j,
       at,
+      blockers: at ? [] : blockers,
       status: at ? 'Assigned' : choices.length ? 'Tradeoff' : 'No slot',
       reason: at
         ? slot(at)

@@ -1,3 +1,4 @@
+import { AskRovo, Context } from './Context.jsx'
 import React, { useState, useEffect, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
@@ -64,7 +65,7 @@ function Modal({ title, close, children }) {
     </dialog>
   )
 }
-function Editor({ item, save, close }) {
+function Editor({ item, save, close, bridge }) {
   const [v, set] = useState(item),
     job = !!v.title,
     [error, fail] = useState('')
@@ -97,6 +98,7 @@ function Editor({ item, save, close }) {
     )
   return (
     <Modal title={'Edit ' + v.id} close={close}>
+      {bridge && job && <Context bridge={bridge} job={item} />}
       <form
         onSubmit={(e) => {
           e.preventDefault()
@@ -363,6 +365,9 @@ function App() {
           if (context.extension?.project?.id)
             connect({
               request: b.requestJira,
+              graph: b.requestTeamworkGraph,
+              cloudId: context.cloudId,
+              rovo: b.rovo,
               id: context.extension.project.id,
             })
         })
@@ -493,13 +498,17 @@ function App() {
               Load Jira
             </button>
           )}
-          <button className="reset" onClick={() => open('reset')}>
+          <button
+            className="reset"
+            disabled={busy}
+            onClick={() => open('reset')}
+          >
             <RotateCcw />
             {live ? 'Exit draft' : 'Reset'}
           </button>
         </div>
       </nav>
-      <main className="wrap">
+      <main className="wrap" inert={busy ? '' : undefined}>
         <header className="title">
           <div>
             <div className="eyebrow">
@@ -517,6 +526,9 @@ function App() {
             Review plan <ArrowRight />
           </button>
         </header>
+        {bridge && (
+          <AskRovo bridge={bridge} live={live} car={car} notify={say} />
+        )}
         {notice && (
           <p className="notice" role="status">
             {notice}
@@ -738,7 +750,14 @@ function App() {
           </footer>
         </Modal>
       ) : (
-        modal && <Editor item={modal} save={save} close={close} />
+        modal && (
+          <Editor
+            bridge={live ? bridge : null}
+            item={modal}
+            save={save}
+            close={close}
+          />
+        )
       )}
     </>
   )

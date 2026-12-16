@@ -765,3 +765,26 @@ pre {
   border-radius: 8px;
   color: #155947;
 }
+.graph,
+.rovo {
+  background: #eef5fa;
+  padding: 15px;
+  margin: 0 0 16px;
+  border-radius: 10px;
+  font-size: 13px;
+}
+.graph > div {
+  padding-top: 10px;
+  overflow-wrap: anywhere;
+}
+.rovo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.rovo button {
+  background: #193c60;
+  color: white;
+  white-space: nowrap;
+}

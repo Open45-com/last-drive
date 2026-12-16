@@ -4,6 +4,10 @@
 
 At 09:00, the only EU prototype running software 4.2 on H3 leaves in 45 minutes. Which infotainment defects can the team still reproduce? Last Drive compares two schedules, shows who loses a test window and prepares a proposal for a Jira project.
 
+## Primary demo in Jira
+
+Follow the [Jira installation hand-off, agent prompts and live checks](JIRA-DEMO.md). The primary flow uses hosted Forge Custom UI, Jira requests, Teamwork Graph and Rovo. Central setup owns registration and deployment. See the [unpublished Marketplace draft](MARKETPLACE.md).
+
 ## Run locally
 
 Use Node 22.14 or newer in the Node 22 line and npm. In PowerShell:
@@ -42,13 +46,13 @@ npm.cmd run check:forge
 npm.cmd run test:ui
 ```
 
-The browser tests use installed Google Chrome, or set `$env:BROWSER_CHANNEL = 'msedge'` for installed Edge. They cover desktop edits, persistence, reset, mobile width, sample isolation and an iframe with a mocked Forge bridge. The Node suites include 100 seeded variations under both strategies, corrupted allocations, request validation, permission failures and comment payload checks. Forge validation uses the local manifest package and built resources.
+The browser tests use installed Google Chrome, or set `$env:BROWSER_CHANNEL = 'msedge'` for installed Edge. They cover desktop edits, persistence, reset, mobile width, sample isolation and the packaged iframe with the real Forge bridge SDK and a simulated host. The Node suites include 100 seeded variations under both strategies, corrupted allocations, request validation, permission failures and comment payload checks. Forge validation uses the local manifest package and built resources.
 
 ## Forge development path
 
-The committed manifest contains a placeholder app ID. No tenant registration, installation, distribution or live write has been performed. For a later authorized sandbox trial:
+Central setup registered the app. Preserve the existing manifest ID. Installation, distribution and live writes remain unverified.
 
-1. Follow [Forge setup](https://developer.atlassian.com/platform/forge/getting-started/). Install the Forge CLI as a project development dependency, authenticate outside source control, and run the local CLI with `npm exec -- forge register` to obtain your own ID. Build the frontend, then use `npm exec -- forge lint`, `npm exec -- forge deploy -e development` and `npm exec -- forge install -e development` for a Jira development site.
+1. Central setup manages the authenticated Forge installation following [Forge setup](https://developer.atlassian.com/platform/forge/getting-started/). See JIRA-DEMO.md for the hand-off.
 2. Open **Last Drive** in the [Jira project page](https://developer.atlassian.com/platform/forge/manifest-reference/modules/jira-project-page/). Sample mode is the default. To test live import, prepare issues in one project with two labels each, for example `last-drive` and `ld-20-eu-42-h3-0-45`.
 3. Label tokens after `ld` are duration minutes, region (eu/us/any), software (41/42/any), hardware (h2/h3/any), earliest start and latest finish in minutes after 09:00. Use multiples of five in the two-hour horizon. Use standard English priorities Highest/High → P1, Medium → P2, Low/Lowest → P3. Unsupported priorities, incomplete pages and malformed configurations fail the whole import.
 4. **Load Jira** runs [enhanced JQL search](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issue-search/) as the current user through [requestJira](https://developer.atlassian.com/platform/forge/apis-reference/ui-api-bridge/requestJira/). The project ID comes from Forge context. The query selects up to one page of 100 labeled issues. Fleet details start with synthetic defaults. Check them before use. Draft edits stay in memory and do not edit Jira fields. Reloading discards a live draft.
@@ -56,7 +60,7 @@ The committed manifest contains a placeholder app ID. No tenant registration, in
 
 ### Read-only MCP tool
 
-The [Rovo MCP](https://developer.atlassian.com/platform/forge/manifest-reference/modules/rovo-mcp/) GET action `simulate-withdrawal` accepts `{"vehicleId":"VX-01"}` through `VX-05`. It returns the delta for the fixed sample only. It cannot access browser edits, tenant issues or assignments. The handler is unit-tested locally. Tool discovery and execution in Rovo remain unverified.
+The [Rovo MCP](https://developer.atlassian.com/platform/forge/manifest-reference/modules/rovo-mcp/) GET action simulate-withdrawal takes vehicleId and a numeric projectId string, or explicit sample mode. Last Drive Coordinator also invokes explain-test to evaluate unassigned requests and alternative allocations. Neither action writes to Jira or reads unsaved edits. Deployment and live discovery remain unverified.
 
 The pinned @forge/manifest 13.11.0 rejects app.rovo. Atlassian lists January 5, 2027 as the enforcement date. When using a supporting CLI, add the following under app per the [metadata reference](https://developer.atlassian.com/platform/forge/manifest-reference/), update the local validator, and revalidate before deployment.
 
