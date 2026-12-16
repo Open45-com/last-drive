@@ -1,0 +1,39 @@
+modules:
+  jira:projectPage:
+    - key: last-drive-planner
+      title: Last Drive
+      resource: planner
+  rovo:mcp:
+    - key: last-drive-tools
+      name: Last Drive
+      tools:
+        - simulate-withdrawal
+  action:
+    - key: simulate-withdrawal
+      name: Simulate prototype withdrawal
+      function: simulate
+      actionVerb: GET
+      description: Simulate loss of a vehicle in the fixed Last Drive synthetic scenario only. Never reads live Jira plans or changes assignments.
+      inputs:
+        vehicleId:
+          title: Vehicle ID
+          type: string
+          required: true
+          description: A sample vehicle from VX-01 to VX-05
+  function:
+    - key: simulate
+      handler: index.simulate
+resources:
+  - key: planner
+    path: dist
+permissions:
+  scopes:
+    - read:jira-work
+    - write:jira-work
+  content:
+    styles:
+      - unsafe-inline
+app:
+  id: ari:cloud:ecosystem::app/00000000-0000-0000-0000-000000000000
+  runtime:
+    name: nodejs22.x

@@ -1,0 +1,31 @@
+{
+  "name": "last-drive",
+  "version": "1.0.0",
+  "description": "Codegeist 2026 · Specialized Industries · Atlassian Forge",
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "dev": "vite --host 127.0.0.1 --port 5175 --strictPort",
+    "build": "vite build --base=./",
+    "test:ui": "node tests/ui.js && node tests/forge-ui.js",
+    "check:forge": "node tests/manifest.js"
+  },
+  "type": "module",
+  "private": true,
+  "dependencies": {
+    "@fontsource-variable/inter": "^5.3.2",
+    "@fontsource/ibm-plex-mono": "^5.3.2",
+    "@forge/bridge": "^7.5.1",
+    "lucide-react": "^1.92.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@forge/manifest": "^13.11.0",
+    "playwright": "^1.66.0",
+    "prettier": "^3.10.3",
+    "vite": "^7.3.8"
+  },
+  "overrides": {
+    "prosemirror-view": "1.42.3"
+  }
+}

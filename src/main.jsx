@@ -1,0 +1,746 @@
+import React, { useState, useEffect, useRef } from 'react'
+import { createRoot } from 'react-dom/client'
+import {
+  ArrowRight,
+  ArrowLeftRight,
+  RotateCcw,
+  Clock3,
+  FlaskConical,
+  CalendarRange,
+  ListChecks,
+  ChevronRight,
+  SlidersHorizontal,
+  X,
+  Search,
+  Diamond,
+  Send,
+  CarFront,
+  Unplug,
+  Undo2,
+} from 'lucide-react'
+import '@fontsource-variable/inter/index.css'
+import '@fontsource/ibm-plex-mono/latin-500.css'
+import { fleet, requests } from './sample'
+import { schedule, time, changes, slot, validate } from './engine'
+import { loadProject, proposal, publish } from './jira'
+import Vehicle from './Vehicle'
+import './style.css'
+
+const tabs = ['Schedule', 'Requests', 'Compare']
+const icons = [CalendarRange, ListChecks, ArrowLeftRight]
+const ticks = Array.from({ length: 25 }, (_, i) => i * 5)
+const sample = { cars: fleet, jobs: requests }
+const storage = 'last-drive.sample.v1'
+function read() {
+  try {
+    const s = JSON.parse(localStorage.getItem(storage))
+    validate(s.cars, s.jobs)
+    if (s.cars.length === 5 && s.jobs.length === 30) return s
+  } catch {}
+  return sample
+}
+function Modal({ title, close, children }) {
+  const ref = useRef()
+  useEffect(() => {
+    const el = ref.current
+    el.showModal()
+    return () => el.close()
+  }, [])
+  return (
+    <dialog
+      ref={ref}
+      onCancel={(e) => {
+        e.preventDefault()
+        close()
+      }}
+    >
+      <header>
+        <h2>{title}</h2>
+        <button aria-label="Close" onClick={close}>
+          <X />
+        </button>
+      </header>
+      {children}
+    </dialog>
+  )
+}
+function Editor({ item, save, close }) {
+  const [v, set] = useState(item),
+    job = !!v.title,
+    [error, fail] = useState('')
+  function field(name, label, options, format = (x) => x) {
+    return (
+      <label>
+        {label}
+        <select
+          value={v[name]}
+          onChange={(e) =>
+            set({
+              ...v,
+              [name]:
+                typeof v[name] === 'number' ? +e.target.value : e.target.value,
+            })
+          }
+        >
+          {options.map((x) => (
+            <option key={x} value={x}>
+              {format(x)}
+            </option>
+          ))}
+        </select>
+      </label>
+    )
+  }
+  const spec = (key, label, opts) =>
+    field(key, label, job ? ['*', ...opts] : opts, (x) =>
+      x === '*' ? 'Any' : x,
+    )
+  return (
+    <Modal title={'Edit ' + v.id} close={close}>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault()
+          try {
+            validate(job ? [] : [v], job ? [v] : [])
+            save(v)
+          } catch (err) {
+            fail(err.message)
+          }
+        }}
+      >
+        {job && (
+          <>
+            <label>
+              Test request
+              <input
+                required
+                maxLength="140"
+                value={v.title}
+                onChange={(e) => set({ ...v, title: e.target.value })}
+              />
+            </label>
+            <section>
+              {field('priority', 'Priority', [1, 2, 3], (x) => 'P' + x)}
+              {field('duration', 'Duration', ticks.slice(1), (x) => x + ' min')}
+            </section>
+          </>
+        )}
+        <section>
+          {spec('region', 'Region', ['EU', 'US'])}
+          {spec('software', 'Software', ['4.1', '4.2'])}
+          {spec('hardware', 'Hardware', ['H2', 'H3'])}
+        </section>
+        <section>
+          {field('start', 'Available from', ticks.slice(0, -1), time)}
+          {field('end', 'Until', ticks.slice(1), time)}
+        </section>
+        {!job && (
+          <label className="inline">
+            <input
+              type="checkbox"
+              checked={!!v.off}
+              onChange={(e) => set({ ...v, off: e.target.checked })}
+            />
+            Remove from fleet
+          </label>
+        )}
+        {error && <p role="alert">{error}</p>}
+        <footer>
+          <button type="button" onClick={close}>
+            Cancel
+          </button>
+          <button className="primary">Save & replan</button>
+        </footer>
+      </form>
+    </Modal>
+  )
+}
+
+function Timeline({ cars, rows, edit }) {
+  const pct = (n) => (100 * n) / 120 + '%'
+  return (
+    <div className="scroll">
+      <div className="timeline">
+        <div className="lane axis">
+          <span>PROTOTYPE</span>
+          <div>
+            {ticks
+              .filter((n) => n % 15 === 0)
+              .map((n) => (
+                <span key={n} style={{ left: pct(n) }}>
+                  {time(n)}
+                </span>
+              ))}
+          </div>
+        </div>
+        {cars.map((c) => (
+          <div key={c.id} className="lane">
+            <button className="car" onClick={() => edit(c)}>
+              <CarFront />
+              <span>
+                <b>{c.id}</b>
+                <small>
+                  {c.region} · SW {c.software} · {c.hardware}
+                </small>
+              </span>
+              <SlidersHorizontal size={14} />
+            </button>
+            <div className="track">
+              <div
+                className="range"
+                style={{
+                  left: pct(c.start),
+                  width: c.off ? 0 : pct(c.end - c.start),
+                }}
+              />
+              {c.off ? (
+                <span className="out">Removed</span>
+              ) : (
+                c.end < 100 && (
+                  <span className="out" style={{ left: pct(c.end) }}>
+                    Leaves {time(c.end)}
+                  </span>
+                )
+              )}
+              {rows
+                .filter((j) => j.at?.car === c.id)
+                .map((j) => (
+                  <button
+                    key={j.id}
+                    title={j.id + ' · ' + j.title + ' · ' + slot(j.at)}
+                    onClick={() => edit(j)}
+                    className={'block p' + j.priority}
+                    style={{
+                      left: pct(j.at.start),
+                      width: 'calc(' + pct(j.duration) + ' - 3px)',
+                    }}
+                  >
+                    <b>
+                      {j.only && <Diamond size={10} fill="currentColor" />}
+                      {j.id}
+                    </b>
+                    <span>{j.title}</span>
+                  </button>
+                ))}
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+function Queue({ rows, edit }) {
+  return (
+    <div className="queue">
+      {rows.map((j) => (
+        <button key={j.id} onClick={() => edit(j)}>
+          <b className={'badge p' + j.priority}>P{j.priority}</b>
+          <code>{j.id}</code>
+          <span>
+            <strong>{j.title}</strong>
+            <small>
+              {j.duration} min ·{' '}
+              {[j.region, j.software, j.hardware]
+                .map((v) => (v === '*' ? 'Any' : v))
+                .join(' / ')}{' '}
+              · {time(j.start)}–{time(j.end)}
+            </small>
+          </span>
+          <span>
+            <strong
+              className={
+                j.at ? 'good' : j.status === 'No slot' ? 'bad' : 'warn'
+              }
+            >
+              {j.status}
+            </strong>
+            <small>{j.reason}</small>
+          </span>
+          <ChevronRight size={16} />
+        </button>
+      ))}
+      {!rows.length && <p>No matching requests.</p>}
+    </div>
+  )
+}
+function Diff({ delta }) {
+  return (
+    <div className="diff">
+      {delta.map((d) => (
+        <div key={d.id}>
+          <code>{d.id}</code>
+          <strong>{d.kind}</strong>
+          <span>{d.from}</span>
+          <ArrowRight size={15} />
+          <span>{d.to}</span>
+        </div>
+      ))}
+      {!delta.length && <p>No assignment changes.</p>}
+    </div>
+  )
+}
+const count = (rows) => rows.filter((j) => j.at).length
+function Compare({ rows, base }) {
+  const protectedJobs = rows.filter(
+    (j) =>
+      j.at &&
+      j.only &&
+      j.choicesCar === 'VX-01' &&
+      !base.find((b) => b.id === j.id).at,
+  )
+  return (
+    <article>
+      <header>
+        <h2>Same fleet, same requests</h2>
+      </header>
+      {protectedJobs.length > 0 && (
+        <p className="insight">
+          Only VX-01 can run{' '}
+          <strong>
+            {protectedJobs.map((j) => j.id + ' · ' + j.title).join(', ')}
+          </strong>
+          . Priority-first leaves this work unassigned.
+        </p>
+      )}
+      <p>
+        Both plans run P1 first, then P2 and P3. Priority-first breaks ties by
+        issue key. Last Drive puts single-vehicle tests first within each
+        priority, then tests with fewer start options. Both take the earliest
+        free slot.
+      </p>
+      {[
+        ['All requests', () => true],
+        ['P1 requests', (j) => j.priority === 1],
+        ['Single-vehicle requests', (j) => j.only],
+        ['VX-01 exclusive', (j) => j.only && j.choicesCar === 'VX-01'],
+      ].map(([name, select]) => (
+        <div className="metric" key={name}>
+          <strong>{name}</strong>
+          {[rows, base].map((rs, i) => {
+            const all = rs.filter(select),
+              n = count(all)
+            return (
+              <div key={i}>
+                <span>{i ? 'Priority-first' : 'Last Drive'}</span>
+                <div>
+                  <i style={{ width: (100 * n) / (all.length || 1) + '%' }} />
+                </div>
+                <b>
+                  {n}/{all.length}
+                </b>
+              </div>
+            )
+          })}
+        </div>
+      ))}
+      <header>
+        <h2>Priority-first → Last Drive</h2>
+      </header>
+      <Diff delta={changes(base, rows)} />
+    </article>
+  )
+}
+
+function App() {
+  const [state, set] = useState(read),
+    { cars, jobs } = state
+  const [tab, go] = useState(0),
+    [modal, open] = useState(null),
+    [delta, update] = useState(null)
+  const [q, search] = useState(''),
+    [filter, choose] = useState('All')
+  const [bridge, connect] = useState(null),
+    [live, source] = useState(null),
+    [notice, say] = useState(''),
+    [busy, lock] = useState(false)
+  const [target, select] = useState(''),
+    [date, day] = useState('')
+  useEffect(() => {
+    if (window.parent !== window)
+      import('@forge/bridge')
+        .then(async (b) => {
+          const context = await b.view.getContext()
+          if (context.extension?.project?.id)
+            connect({
+              request: b.requestJira,
+              id: context.extension.project.id,
+            })
+        })
+        .catch(() => say('Jira connection unavailable. Using sample data.'))
+  }, [])
+  const rows = schedule(cars, jobs),
+    base = schedule(cars, jobs, 'first')
+  const car = cars[0],
+    lost = rows.filter((j) => !j.at),
+    exclusive = rows.filter((j) => j.choicesCar === car.id && j.only && j.at)
+  const close = () => {
+    if (!busy) open(null)
+  }
+  function apply(next) {
+    update(changes(rows, schedule(next.cars, next.jobs)))
+    set(next)
+    say('')
+    close()
+    if (!live)
+      try {
+        localStorage.setItem(storage, JSON.stringify(next))
+      } catch {
+        say('Sample changes are in memory only.')
+      }
+  }
+  function save(v) {
+    const key = v.title ? 'jobs' : 'cars'
+    apply({ ...state, [key]: state[key].map((x) => (x.id === v.id ? v : x)) })
+  }
+  function reset() {
+    if (!live) localStorage.removeItem(storage)
+    set(live ? read() : sample)
+    source(null)
+    go(0)
+    update(null)
+    choose('All')
+    search('')
+    say('')
+    close()
+  }
+  async function load() {
+    lock(true)
+    try {
+      const jobs = await loadProject(bridge.request, bridge.id)
+      set({ cars: fleet, jobs })
+      source(jobs.map((j) => j.id))
+      select(jobs[0].id)
+      day('')
+      update(null)
+      go(0)
+      choose('All')
+      search('')
+      say(
+        'Jira requests loaded. Fleet and hours are sample defaults. Review before publishing.',
+      )
+    } catch (e) {
+      say(e.message)
+    } finally {
+      lock(false)
+    }
+  }
+  async function send() {
+    lock(true)
+    try {
+      await publish({
+        request: bridge.request,
+        confirmed: true,
+        target,
+        imported: live,
+        cars,
+        rows,
+        date,
+      })
+      say('Proposal posted to ' + target + '. Assignments are unchanged.')
+      open(null)
+    } catch (e) {
+      say(e.message + ' Check Jira before retrying.')
+      open(null)
+    } finally {
+      lock(false)
+    }
+  }
+  const result = rows.filter(
+    (j) =>
+      (filter === 'All' || j.status === filter) &&
+      (j.id + ' ' + j.title).toLowerCase().includes(q.toLowerCase()),
+  )
+  const remaining = car.end - car.start
+  const fullWindow =
+    !car.off && car.end < 45
+      ? schedule(
+          cars.map((c) => (c === car ? { ...c, end: 45 } : c)),
+          jobs,
+        )
+      : rows
+  const missing = rows.filter(
+    (j, i) => j.status === 'No slot' && fullWindow[i].status !== 'No slot',
+  )
+  return (
+    <>
+      <nav>
+        <div className="wrap">
+          <div className="brand">
+            <i />
+            Last Drive
+          </div>
+          <div className="tabs">
+            {tabs.map((t, i) => {
+              const Icon = icons[i]
+              return (
+                <button
+                  key={t}
+                  className={tab === i ? 'active' : ''}
+                  onClick={() => go(i)}
+                >
+                  <Icon />
+                  {t}
+                </button>
+              )
+            })}
+          </div>
+          <span className="mode">
+            <FlaskConical />
+            {live ? 'Jira draft' : 'Sample data'}
+          </span>
+          {bridge && !live && (
+            <button disabled={busy} onClick={load}>
+              Load Jira
+            </button>
+          )}
+          <button className="reset" onClick={() => open('reset')}>
+            <RotateCcw />
+            {live ? 'Exit draft' : 'Reset'}
+          </button>
+        </div>
+      </nav>
+      <main className="wrap">
+        <header className="title">
+          <div>
+            <div className="eyebrow">
+              INFOTAINMENT VALIDATION <span>/</span> MORNING SHIFT
+            </div>
+            <h1>
+              {['Fleet schedule', 'Test requests', 'Plan comparison'][tab]}
+            </h1>
+          </div>
+          <button
+            className="primary"
+            disabled={busy}
+            onClick={() => open('review')}
+          >
+            Review plan <ArrowRight />
+          </button>
+        </header>
+        {notice && (
+          <p className="notice" role="status">
+            {notice}
+          </p>
+        )}
+        {tab === 0 && (
+          <>
+            <div className="hero">
+              <Vehicle />
+              <div className="heroText">
+                <div className="eyebrow">
+                  <Clock3 /> {car.id} &nbsp; / &nbsp;{' '}
+                  {car.off
+                    ? 'WITHDRAWN'
+                    : time(car.start) + ' – ' + time(car.end)}
+                </div>
+                <h2>
+                  {car.off
+                    ? 'VX-01 is off the schedule'
+                    : car.start
+                      ? 'VX-01 available for ' + remaining + ' min'
+                      : 'VX-01 leaves in ' + remaining + ' min'}
+                </h2>
+                <div>
+                  {car.off
+                    ? 'Restore a 20-minute window to see what you can recover.'
+                    : exclusive.length
+                      ? (exclusive.length > 3
+                          ? exclusive.length + ' tests'
+                          : exclusive.map((j) => j.id).join(' and ')) +
+                        ' can only run on this prototype.'
+                      : 'No exclusive tests scheduled on this prototype.'}
+                </div>
+                {missing.length > 0 && (
+                  <div>
+                    Still outside the shorter window:{' '}
+                    {missing.map((j) => j.id).join(', ')}.
+                  </div>
+                )}
+                <div className="actions">
+                  {car.off ? (
+                    <button
+                      onClick={() =>
+                        save({ ...car, off: false, start: 0, end: 20 })
+                      }
+                    >
+                      <Undo2 />
+                      Restore for 20 min
+                    </button>
+                  ) : (
+                    <button onClick={() => save({ ...car, off: true })}>
+                      <Unplug />
+                      Remove VX-01
+                    </button>
+                  )}
+                  {(car.off || car.end !== 45 || car.start !== 0) && (
+                    <button
+                      className="quiet"
+                      onClick={() =>
+                        save({ ...car, off: false, start: 0, end: 45 })
+                      }
+                    >
+                      Use original 45 min
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+            {delta && (
+              <article className="changes" aria-live="polite">
+                <header>
+                  <h2>Last change · {delta.length} affected</h2>
+                  <button
+                    onClick={() => update(null)}
+                    aria-label="Dismiss changes"
+                  >
+                    <X />
+                  </button>
+                </header>
+                <Diff delta={delta} />
+              </article>
+            )}
+            <article>
+              <header className="summary">
+                <h2>
+                  {count(rows)}
+                  <em> / {jobs.length}</em> scheduled
+                </h2>
+                <button className="link" onClick={() => go(2)}>
+                  Priority-first: {count(base)} <ArrowRight />
+                </button>
+                <div className="legend">
+                  {[1, 2, 3].map((n) => (
+                    <span key={n}>
+                      <i className={'p' + n} />P{n}
+                    </span>
+                  ))}
+                  <span>
+                    <Diamond size={11} fill="currentColor" />
+                    Only vehicle
+                  </span>
+                </div>
+              </header>
+              <Timeline cars={cars} rows={rows} edit={open} />
+            </article>
+            <article>
+              <header>
+                <h2>Unassigned · {lost.length}</h2>
+                <button
+                  className="link"
+                  onClick={() => {
+                    choose('All')
+                    search('')
+                    go(1)
+                  }}
+                >
+                  All requests <ArrowRight />
+                </button>
+              </header>
+              <Queue rows={lost} edit={open} />
+            </article>
+          </>
+        )}
+        {tab === 1 && (
+          <article>
+            <header className="tools">
+              <label>
+                <Search />
+                <input
+                  placeholder="Search ID or summary"
+                  value={q}
+                  onChange={(e) => search(e.target.value)}
+                />
+              </label>
+              <select
+                aria-label="Filter status"
+                value={filter}
+                onChange={(e) => choose(e.target.value)}
+              >
+                {['All', 'Assigned', 'Tradeoff', 'No slot'].map((s) => (
+                  <option key={s}>{s}</option>
+                ))}
+              </select>
+              <b>{result.length} requests</b>
+            </header>
+            <Queue rows={result} edit={open} />
+          </article>
+        )}
+        {tab === 2 && <Compare rows={rows} base={base} />}
+      </main>
+      {modal === 'reset' ? (
+        <Modal
+          title={live ? 'Leave Jira draft?' : 'Reset sample data?'}
+          close={close}
+        >
+          <p>
+            {live
+              ? 'Discard local draft changes and return to your saved sample. Posted comments remain in Jira.'
+              : 'Restore the original five vehicles and thirty requests. This clears local edits.'}
+          </p>
+          <footer>
+            <button onClick={close}>Cancel</button>
+            <button className="primary" onClick={reset}>
+              {live ? 'Exit draft' : 'Reset sample'}
+            </button>
+          </footer>
+        </Modal>
+      ) : modal === 'review' ? (
+        <Modal title="Review proposed plan" close={close}>
+          {live ? (
+            <>
+              <p>
+                Post one comment to the selected issue. Anyone who can read it
+                may see the entire plan. Confirm the sample fleet, site date and
+                times first.
+              </p>
+              <section>
+                <label>
+                  Destination
+                  <select
+                    value={target}
+                    onChange={(e) => select(e.target.value)}
+                  >
+                    {live.map((id) => (
+                      <option key={id}>{id}</option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Shift date
+                  <input
+                    type="date"
+                    value={date}
+                    onChange={(e) => day(e.target.value)}
+                  />
+                </label>
+              </section>
+            </>
+          ) : (
+            <p className="notice">
+              Sample preview only. Jira publishing is disabled.
+            </p>
+          )}
+          <pre>{proposal(rows, date || 'Sample shift')}</pre>
+          <footer>
+            <button disabled={busy} onClick={close}>
+              Close
+            </button>
+            {live && (
+              <button
+                className="primary"
+                disabled={busy || !date}
+                onClick={send}
+              >
+                <Send />
+                Confirm & post to {target}
+              </button>
+            )}
+          </footer>
+        </Modal>
+      ) : (
+        modal && <Editor item={modal} save={save} close={close} />
+      )}
+    </>
+  )
+}
+createRoot(document.getElementById('root')).render(<App />)

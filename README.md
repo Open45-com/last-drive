@@ -1,15 +1,72 @@
 # Last Drive
 
-Codegeist 2026 · Specialized Industries · Atlassian Forge
+**Codegeist 2026 · Apps for Specialized Industries · Automotive**
 
-## Product brief
+At 09:00, the only EU prototype running software 4.2 on H3 leaves in 45 minutes. Which infotainment defects can the team still reproduce? Last Drive compares two schedules, shows who loses a test window and prepares a proposal for a Jira project.
 
-Help an automotive test coordinator protect the last chance to reproduce an infotainment defect before a prototype leaves. Start with five synthetic vehicles, thirty editable Jira test requests and one vehicle leaving in 45 minutes. Model duration, availability windows, region, software and hardware compatibility, and priority.
+## Run locally
 
-Let the judge remove a vehicle, restore it for 20 minutes, and see which requests move or lose their only feasible slot. Compare with priority-first scheduling on identical inputs. Explain each unassigned request, distinguish no compatible slot from a scheduling tradeoff, and enforce no overlap or invalid allocation. Publish a proposed plan to Jira only after confirmation. A useful MCP tool would simulate withdrawal without mutating assignments.
+Use Node 22.14 or newer in the Node 22 line and npm. In PowerShell:
 
-## First release target
+```powershell
+Set-Location 'F:\github\hackathons\jira-hack\last-drive'
+npm.cmd ci
+npm.cmd run dev
+```
 
-A fresh install should offer an editable synthetic scenario, a real Jira workflow and a safe reset for sample state. Keep the core usable without external credentials. Show the working loop in the first minute of a public demo under five minutes.
+Open [Last Drive](http://127.0.0.1:5175/). No token, Jira tenant or network service is required after installation. The server binds to loopback and fails if 5175 is occupied. The scenario clock stays fixed at 09:00. Sample edits persist in browser storage when available. Reset restores the initial scenario after confirmation.
 
-[Codegeist rules](https://codegeist2026.devpost.com/rules)
+## First minute
+
+1. **Compare** shows 23 of 30 scheduled versus 22 for priority-first. Priority-first gives flexible IVI-101 the departing car. Last Drive moves it to VX-02, protecting IVI-103 navigation freeze on VX-01. Inspect the other changes too. Some tests fare worse.
+2. **Schedule → Remove VX-01** drops coverage to 20. IVI-102 and IVI-103 lose eligibility. IVI-104 moves to VX-02, displacing IVI-107. The unassigned list explains each result.
+3. **Restore for 20 min** recovers IVI-102 at 09:00–09:20. IVI-103 cannot start before 09:15 and needs 15 minutes. Coverage becomes 21.
+4. Select a vehicle name, a timeline block or any row in **Requests** to edit and replan. Try changing IVI-102 to 25 minutes. **Review plan** previews the proposal. Sample mode cannot publish.
+
+## How it works
+
+The pure scheduler enumerates five-minute starts within the intersection of each request and vehicle window. Region, hardware and software must match unless a request permits any value. Windows are half-open, so adjacent tests are valid. A diamond means only one vehicle fits before booking, even if several start times work.
+
+Both strategies use P1, P2, P3 in order, then the earliest free start and vehicle ID. Priority-first breaks priority ties by issue key. Last Drive first prefers requests with one eligible vehicle, then fewer feasible starts, then issue key. Every proposal is checked for duplicate assignments, configuration, duration, availability and overlap.
+
+**No slot** means no legal candidate exists even on an empty schedule. **Tradeoff** means other bookings occupy the candidates. This deterministic greedy approach can miss a better solution. The numbers describe one synthetic fixture. They do not measure real fleet savings. There is no tester capacity, travel time, equipment sharing or automatic reservation. Include setup in the duration.
+
+## Verify
+
+With the dev server running, use another terminal in this directory:
+
+```powershell
+npm.cmd test
+npm.cmd run build
+npm.cmd run check:forge
+npm.cmd run test:ui
+```
+
+The browser tests use installed Google Chrome, or set `$env:BROWSER_CHANNEL = 'msedge'` for installed Edge. They cover desktop edits, persistence, reset, mobile width, sample isolation and an iframe with a mocked Forge bridge. The Node suites include 100 seeded variations under both strategies, corrupted allocations, request validation, permission failures and comment payload checks. Forge validation uses the local manifest package and built resources.
+
+## Forge development path
+
+The committed manifest contains a placeholder app ID. No tenant registration, installation, distribution or live write has been performed. For a later authorized sandbox trial:
+
+1. Follow [Forge setup](https://developer.atlassian.com/platform/forge/getting-started/). Install the Forge CLI as a project development dependency, authenticate outside source control, and run the local CLI with `npm exec -- forge register` to obtain your own ID. Build the frontend, then use `npm exec -- forge lint`, `npm exec -- forge deploy -e development` and `npm exec -- forge install -e development` for a Jira development site.
+2. Open **Last Drive** in the [Jira project page](https://developer.atlassian.com/platform/forge/manifest-reference/modules/jira-project-page/). Sample mode is the default. To test live import, prepare issues in one project with two labels each, for example `last-drive` and `ld-20-eu-42-h3-0-45`.
+3. Label tokens after `ld` are duration minutes, region (eu/us/any), software (41/42/any), hardware (h2/h3/any), earliest start and latest finish in minutes after 09:00. Use multiples of five in the two-hour horizon. Use standard English priorities Highest/High → P1, Medium → P2, Low/Lowest → P3. Unsupported priorities, incomplete pages and malformed configurations fail the whole import.
+4. **Load Jira** runs [enhanced JQL search](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issue-search/) as the current user through [requestJira](https://developer.atlassian.com/platform/forge/apis-reference/ui-api-bridge/requestJira/). The project ID comes from Forge context. The query selects up to one page of 100 labeled issues. Fleet details start with synthetic defaults. Check them before use. Draft edits stay in memory and do not edit Jira fields. Reloading discards a live draft.
+5. **Review plan** lets the coordinator choose an imported issue and site-local shift date. Check that all plan identifiers and times may be shared with everyone who can read that issue. **Confirm & post** sends a single [ADF comment](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issue-comments/) using the user's permissions. No bulk updates or automatic retries. Verify uncertain responses in Jira before retrying. Repeated confirmations can post duplicate comments. Reimport if Jira changed during planning. Exit draft returns to the saved sample.
+
+### Read-only MCP tool
+
+The [Rovo MCP](https://developer.atlassian.com/platform/forge/manifest-reference/modules/rovo-mcp/) GET action `simulate-withdrawal` accepts `{"vehicleId":"VX-01"}` through `VX-05`. It returns the delta for the fixed sample only. It cannot access browser edits, tenant issues or assignments. The handler is unit-tested locally. Tool discovery and execution in Rovo remain unverified.
+
+The pinned @forge/manifest 13.11.0 rejects app.rovo. Atlassian lists January 5, 2027 as the enforcement date. When using a supporting CLI, add the following under app per the [metadata reference](https://developer.atlassian.com/platform/forge/manifest-reference/), update the local validator, and revalidate before deployment.
+
+```yaml
+rovo:
+  tag: lastdrv
+  description: Simulate prototype withdrawal in a sample infotainment test fleet.
+  keywords: [automotive, scheduling, withdrawal]
+```
+
+## Submission readiness
+
+The [event rules](https://codegeist2026.devpost.com/rules) require an installable Forge app, judge access and setup instructions, a description and a public YouTube demo. Keep the video under five minutes. Before submission, verify a clean installation, live import, cancellation, denied permissions, a confirmed comment and MCP discovery on a sandbox site. The local demo alone is insufficient.
