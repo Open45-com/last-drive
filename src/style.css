@@ -1279,3 +1279,175 @@ dialog footer {
 dialog input[type='date'] {
   min-width: 0;
 }
+.launchSim,
+.recLine,
+.recHead,
+.fleetPick,
+.curve {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.launchSim,
+.recLine {
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--muted);
+}
+.launchSim {
+  padding: 8px 12px;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  margin-top: 8px;
+}
+.launchSim button,
+.recovery .recLine button,
+.recHead button {
+  background: #e5f2f3;
+  color: #09565d;
+  font-size: 13px;
+}
+.launchSim button:hover,
+.recovery button:hover {
+  box-shadow: inset 0 0 0 2px #30969a;
+}
+.recovery {
+  padding: 20px;
+  min-width: 0;
+}
+.recovery header {
+  justify-content: space-between;
+  padding: 0 0 10px;
+}
+.fleetPick button {
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  background: #f0f4f6;
+  padding: 9px;
+  white-space: nowrap;
+}
+.fleetPick button[aria-pressed='true'],
+.recovery .applyWindow button {
+  background: #10283b;
+  color: white;
+}
+.recHead {
+  margin: 16px 0;
+  background: #10283b;
+  color: white;
+  border-radius: 12px;
+  padding: 18px;
+}
+.recHead div {
+  flex: 1;
+  min-width: 160px;
+}
+.recHead small {
+  color: #96ced1;
+}
+.recHead h2 {
+  color: #cefa79;
+  font-size: 22px;
+  margin: 6px 0;
+}
+.recovery .recHead p {
+  color: #e2edf2;
+  margin: 0;
+}
+.curve {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  align-items: stretch;
+  gap: 3px;
+  margin: 10px 0;
+}
+.curve button {
+  flex: 1;
+  min-width: 34px;
+  height: 110px;
+  flex-direction: column;
+  justify-content: flex-end;
+  background: #f3f6f8;
+  padding: 7px 3px;
+  gap: 5px;
+  font-size: 12px;
+}
+.curve i {
+  background: #74afb5;
+  border-radius: 4px 4px 0 0;
+  width: 70%;
+  max-width: 52px;
+}
+.curve .best i {
+  background: #8abb3f;
+}
+.curve [aria-pressed='true'] {
+  background: #14374a;
+  color: white;
+}
+.curve [aria-pressed='true'] i {
+  background: var(--accent);
+}
+.recovery section {
+  background: #f4f7f9;
+  margin: 14px 0;
+  padding: 15px;
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+}
+.recLost {
+  padding: 7px 0;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+}
+.recLost strong {
+  color: #9d421e;
+  margin-right: 6px;
+}
+.recLost small {
+  display: block;
+  color: var(--muted);
+  margin-top: 3px;
+}
+.recovery summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.recovery section {
+  display: block;
+}
+.recovery section p,
+.recovery .recHead p {
+  padding: 0;
+  margin: 6px 0;
+}
+.recovery [aria-pressed='true'] small {
+  color: #d5eef5;
+}
+.recovery .previewTitle {
+  margin: 24px 0 12px;
+}
+.recovery .recLost small {
+  display: inline-block;
+}
+.recovery .recHead h2 {
+  line-height: 1.2;
+}
+
+@media (max-width: 520px) {
+  .recovery .recHead div {
+    flex-basis: 100%;
+  }
+  .recovery .recLine button {
+    width: 100%;
+  }
+  .recovery .curve {
+    gap: 2px;
+  }
+  .recovery .curve button {
+    min-width: 29px;
+  }
+}

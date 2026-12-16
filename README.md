@@ -4,6 +4,14 @@
 
 At 09:00, the only EU prototype running software 4.2 on H3 leaves in 45 minutes. Which infotainment defects can the team still reproduce? Last Drive compares two schedules, shows who loses a test window and prepares a proposal for a Jira project.
 
+## Try a different disruption
+
+Open **Simulate a withdrawal** and choose any active prototype. Each bar reruns the scheduler from that vehicle's configured start. The suggested time protects the original P1 and single-vehicle bookings. If none of those would be lost, the planner looks for the first window retaining every booking. The search uses five-minute increments and the current scheduling heuristic.
+
+On the sample, compare withdrawal (21 scheduled), 35 minutes (23) and 45 minutes (24). Review the lost booking, moves and proposed timeline. Apply a shorter window and undo it. Add a spare EU 4.2 H3 prototype and repeat the withdrawal to see how redundancy changes the answer.
+
+The draft supports up to twelve vehicles in the two-hour shift. Use the timeline to edit or withdraw a vehicle and delete added prototypes. Sample changes persist locally. Rovo analyzes supported reference scenarios only. Apply or close a preview before reviewing a Jira proposal.
+
 ## Primary demo in Jira
 
 Follow the [Jira installation hand-off, agent prompts and live checks](JIRA-DEMO.md). The primary flow uses hosted Forge Custom UI, Jira requests, Teamwork Graph and Rovo. Central setup owns registration and deployment. See the [unpublished Marketplace draft](MARKETPLACE.md).

@@ -1,3 +1,4 @@
+import Recovery from './Recovery.jsx'
 import Practice from './Practice.jsx'
 import { linkedLookup } from './contextData.js'
 import { FleetChecks, Outcome } from './Impact.jsx'
@@ -41,7 +42,8 @@ function read() {
   try {
     const s = JSON.parse(localStorage.getItem(storage))
     validate(s.cars, s.jobs)
-    if (s.cars.length === 5 && s.jobs.length === 30) return s
+    if (s.cars.length >= 5 && s.cars.length <= 12 && s.jobs.length === 30)
+      return s
   } catch {}
   return sample
 }
@@ -70,7 +72,7 @@ function Modal({ title, close, children }) {
     </dialog>
   )
 }
-function Editor({ item, save, close, bridge }) {
+function Editor({ item, save, close, bridge, discard }) {
   const [v, set] = useState(item),
     job = !!v.title,
     [error, fail] = useState('')
@@ -102,7 +104,10 @@ function Editor({ item, save, close, bridge }) {
       x === '*' ? 'Any' : x,
     )
   return (
-    <Modal title={'Edit ' + v.id} close={close}>
+    <Modal
+      title={item.creating ? 'Add a prototype' : 'Edit ' + v.id}
+      close={close}
+    >
       {bridge && job && <Context bridge={bridge} job={item} />}
       <form
         onSubmit={(e) => {
@@ -115,6 +120,19 @@ function Editor({ item, save, close, bridge }) {
           }
         }}
       >
+        {item.creating && (
+          <label>
+            Vehicle ID
+            <input
+              required
+              maxLength={14}
+              pattern="[A-Za-z0-9][A-Za-z0-9_\x2D]{0,13}"
+              placeholder="LAB-06"
+              value={v.id}
+              onChange={(e) => set({ ...v, id: e.target.value.toUpperCase() })}
+            />
+          </label>
+        )}
         {job && (
           <>
             <label>
@@ -141,7 +159,7 @@ function Editor({ item, save, close, bridge }) {
           {field('start', 'Available from', ticks.slice(0, -1), time)}
           {field('end', 'Until', ticks.slice(1), time)}
         </section>
-        {!job && (
+        {!job && !item.creating && (
           <label className="inline">
             <input
               type="checkbox"
@@ -153,6 +171,11 @@ function Editor({ item, save, close, bridge }) {
         )}
         {error && <p role="alert">{error}</p>}
         <footer>
+          {discard && (
+            <button type="button" onClick={discard}>
+              Delete prototype
+            </button>
+          )}
           <button type="button" onClick={close}>
             Cancel
           </button>
@@ -364,6 +387,8 @@ function Compare({ rows, base, cars, jobs, useFirst }) {
 }
 
 function App() {
+  const [simulation, simulate] = useState(false)
+  const [undo, remember] = useState(null)
   const [state, set] = useState(read),
     { cars, jobs } = state
   const [tab, go] = useState(0),
@@ -418,6 +443,7 @@ function App() {
     if (!busy) open(null)
   }
   function apply(next) {
+    remember(null)
     update(changes(rows, schedule(next.cars, next.jobs)))
     set(next)
     say('')
@@ -431,10 +457,19 @@ function App() {
       }
   }
   function save(v) {
+    if (v.creating) {
+      const { creating, ...added } = v
+      const next = [...cars, added]
+      validate(next, jobs)
+      apply({ ...state, cars: next })
+      return
+    }
     const key = v.title ? 'jobs' : 'cars'
     apply({ ...state, [key]: state[key].map((x) => (x.id === v.id ? v : x)) })
   }
   function reset() {
+    simulate(false)
+    remember(null)
     setReceipt(null)
     if (!live)
       try {
@@ -457,6 +492,8 @@ function App() {
     try {
       const jobs = await loadProject(client.request, client.id)
       connect({ ...client, saved: jobs, lookup: linkedLookup(client.invoke) })
+      simulate(false)
+      remember(null)
       set({ cars: fleet, jobs })
       source(jobs.map((j) => j.id))
       select(jobs[0].id)
@@ -595,7 +632,10 @@ function App() {
                 <button
                   key={t}
                   className={tab === i ? 'active' : ''}
-                  onClick={() => go(i)}
+                  onClick={() => {
+                    simulate(false)
+                    go(i)
+                  }}
                 >
                   <Icon />
                   {t}
@@ -644,14 +684,17 @@ function App() {
             )}
             <button
               className="primary"
-              disabled={busy}
+              disabled={busy || simulation}
+              title={
+                simulation ? 'Apply or close the simulation first' : undefined
+              }
               onClick={() => open('review')}
             >
               Review plan <ArrowRight />
             </button>
           </div>
         </header>
-        {bridge && (
+        {bridge && !simulation && (
           <AskRovo
             bridge={bridge}
             live={live}
@@ -693,62 +736,115 @@ function App() {
         )}
         {tab === 0 && (
           <>
-            <div className="hero">
-              <Vehicle />
-              <div className="heroText">
-                <div className="eyebrow">
-                  <Clock3 /> {car.id} &nbsp; / &nbsp;{' '}
-                  {car.off
-                    ? 'WITHDRAWN'
-                    : time(car.start) + ' – ' + time(car.end)}
+            {simulation ? (
+              <Recovery
+                Timeline={Timeline}
+                cars={cars}
+                jobs={jobs}
+                close={() => simulate(false)}
+                edit={(item) =>
+                  open(cars.find((c) => c.id === item.id) || item)
+                }
+                save={(v) => {
+                  save(v)
+                  remember(state)
+                  simulate(false)
+                }}
+              />
+            ) : (
+              <>
+                <div className="hero">
+                  <Vehicle />
+                  <div className="heroText">
+                    <div className="eyebrow">
+                      <Clock3 /> {car.id} &nbsp; / &nbsp;{' '}
+                      {car.off
+                        ? 'WITHDRAWN'
+                        : time(car.start) + ' – ' + time(car.end)}
+                    </div>
+                    <h2>
+                      {car.off
+                        ? 'VX-01 is off the schedule'
+                        : car.start
+                          ? 'VX-01 available for ' + remaining + ' min'
+                          : 'VX-01 leaves in ' + remaining + ' min'}
+                    </h2>
+                    <Outcome
+                      car={car}
+                      rows={rows}
+                      base={base}
+                      forecast={forecast}
+                      save={save}
+                    />
+                    <div className="actions">
+                      {car.off ? (
+                        <button
+                          onClick={() =>
+                            save({ ...car, off: false, start: 0, end: 20 })
+                          }
+                        >
+                          <Undo2 />
+                          Restore for 20 min
+                        </button>
+                      ) : (
+                        <button onClick={() => save({ ...car, off: true })}>
+                          <Unplug />
+                          Remove VX-01
+                        </button>
+                      )}
+                      {(car.off || car.end !== 45 || car.start !== 0) && (
+                        <button
+                          className="quiet"
+                          onClick={() =>
+                            save({ ...car, off: false, start: 0, end: 45 })
+                          }
+                        >
+                          Use original 45 min
+                        </button>
+                      )}
+                    </div>
+                  </div>
                 </div>
-                <h2>
-                  {car.off
-                    ? 'VX-01 is off the schedule'
-                    : car.start
-                      ? 'VX-01 available for ' + remaining + ' min'
-                      : 'VX-01 leaves in ' + remaining + ' min'}
-                </h2>
-                <Outcome
-                  car={car}
-                  rows={rows}
-                  base={base}
-                  forecast={forecast}
-                  save={save}
-                />
-                <div className="actions">
-                  {car.off ? (
-                    <button
-                      onClick={() =>
-                        save({ ...car, off: false, start: 0, end: 20 })
-                      }
-                    >
-                      <Undo2 />
-                      Restore for 20 min
+                <div className="launchSim">
+                  <button
+                    disabled={cars.length >= 12}
+                    onClick={() =>
+                      open({
+                        creating: true,
+                        id: '',
+                        region: 'EU',
+                        software: '4.2',
+                        hardware: 'H3',
+                        start: 0,
+                        end: 120,
+                      })
+                    }
+                  >
+                    <CarFront size={16} />
+                    Add prototype
+                  </button>
+                  <button
+                    onClick={() => simulate(true)}
+                    disabled={!cars.some((c) => !c.off)}
+                  >
+                    <SlidersHorizontal size={16} />
+                    Simulate a withdrawal
+                  </button>
+                  {undo ? (
+                    <button onClick={() => apply(undo)}>
+                      <Undo2 size={15} />
+                      Undo simulation
                     </button>
                   ) : (
-                    <button onClick={() => save({ ...car, off: true })}>
-                      <Unplug />
-                      Remove VX-01
-                    </button>
-                  )}
-                  {(car.off || car.end !== 45 || car.start !== 0) && (
-                    <button
-                      className="quiet"
-                      onClick={() =>
-                        save({ ...car, off: false, start: 0, end: 45 })
-                      }
-                    >
-                      Use original 45 min
-                    </button>
+                    <span>Compare return times for any available vehicle</span>
                   )}
                 </div>
-              </div>
-            </div>
-            {risks.length > 0 && (
+              </>
+            )}
+            {!simulation && risks.length > 0 && (
               <AtRisk rows={risks} bridge={bridge} edit={open} />
             )}
-            {delta && (
+            {!simulation && delta && (
               <article className="changes" aria-live="polite">
                 <header>
                   <h2>Last change · {delta.length} affected</h2>
@@ -762,45 +858,49 @@ function App() {
                 <Diff delta={delta} />
               </article>
             )}
-            <article>
-              <header className="summary">
-                <h2>
-                  {count(rows)}
-                  <em> / {jobs.length}</em> scheduled
-                </h2>
-                <button className="link" onClick={() => go(2)}>
-                  Priority-first: {count(base)} <ArrowRight />
-                </button>
-                <div className="legend">
-                  {[1, 2, 3].map((n) => (
-                    <span key={n}>
-                      <i className={'p' + n} />P{n}
-                    </span>
-                  ))}
-                  <span>
-                    <Diamond size={11} fill="currentColor" />
-                    Only vehicle
-                  </span>
-                </div>
-              </header>
-              <Timeline cars={cars} rows={rows} edit={open} />
-            </article>
-            <article>
-              <header>
-                <h2>Unassigned · {lost.length}</h2>
-                <button
-                  className="link"
-                  onClick={() => {
-                    choose('All')
-                    search('')
-                    go(1)
-                  }}
-                >
-                  All requests <ArrowRight />
-                </button>
-              </header>
-              <Queue rows={lost} edit={open} />
-            </article>
+            {!simulation && (
+              <>
+                <article>
+                  <header className="summary">
+                    <h2>
+                      {count(rows)}
+                      <em> / {jobs.length}</em> scheduled
+                    </h2>
+                    <button className="link" onClick={() => go(2)}>
+                      Priority-first: {count(base)} <ArrowRight />
+                    </button>
+                    <div className="legend">
+                      {[1, 2, 3].map((n) => (
+                        <span key={n}>
+                          <i className={'p' + n} />P{n}
+                        </span>
+                      ))}
+                      <span>
+                        <Diamond size={11} fill="currentColor" />
+                        Only vehicle
+                      </span>
+                    </div>
+                  </header>
+                  <Timeline cars={cars} rows={rows} edit={open} />
+                </article>
+                <article>
+                  <header>
+                    <h2>Unassigned · {lost.length}</h2>
+                    <button
+                      className="link"
+                      onClick={() => {
+                        choose('All')
+                        search('')
+                        go(1)
+                      }}
+                    >
+                      All requests <ArrowRight />
+                    </button>
+                  </header>
+                  <Queue rows={lost} edit={open} />
+                </article>
+              </>
+            )}
           </>
         )}
         {tab === 1 && (
@@ -880,7 +980,7 @@ function App() {
             <>
               <p>
                 Post one comment to the selected issue. Anyone who can read it
-                may see the entire plan. Confirm the sample fleet, site date and
+                may see the entire plan. Confirm the draft fleet, site date and
                 times first.
               </p>
               <section>
@@ -954,6 +1054,17 @@ function App() {
           <Editor
             bridge={live ? bridge : null}
             item={modal}
+            discard={
+              !modal.title &&
+              !modal.creating &&
+              !fleet.some((c) => c.id === modal.id)
+                ? () =>
+                    apply({
+                      ...state,
+                      cars: cars.filter((c) => c.id !== modal.id),
+                    })
+                : null
+            }
             save={save}
             close={close}
           />
