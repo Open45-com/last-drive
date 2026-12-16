@@ -548,6 +548,9 @@ article p {
   margin-left: auto;
 }
 dialog {
+  margin: min(4vh, 32px) auto auto;
+  max-height: min(91vh, 660px);
+  overflow: auto;
   width: min(550px, 95%);
   padding: 24px;
   border: 0;
@@ -610,7 +613,7 @@ pre {
   line-height: 1.8;
   font-size: 12px;
   padding: 15px;
-  max-height: 43vh;
+  max-height: min(36vh, 260px);
   overflow: auto;
   white-space: pre-wrap;
 }
@@ -787,4 +790,310 @@ pre {
   background: #193c60;
   color: white;
   white-space: nowrap;
+}
+
+.commands {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.jiraLoad {
+  background: white;
+  border: 1px solid #bdcad6;
+  color: #1f4969;
+}
+.entry {
+  padding: 28px;
+  max-width: 680px;
+  margin: 30px auto;
+}
+.entry p,
+.entry h2 {
+  margin: 16px 0;
+}
+.rovo {
+  border: 1px solid #cfdfed;
+  background: #f6faff;
+  padding: 10px 16px;
+}
+.rovo .openGraph {
+  display: block;
+  text-align: left;
+  color: #175a91;
+  background: transparent;
+  padding: 4px 10px;
+  border-left: 1px solid #d3e3ef;
+  border-radius: 0;
+  max-width: 40%;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.rovo .openGraph:hover {
+  background: #e5f1fc;
+}
+.rovo button:hover {
+  background: #24547f;
+}
+.rovo small {
+  margin-top: 2px;
+}
+.forecast {
+  display: grid;
+  gap: 3px;
+  margin-top: 6px;
+  overflow-wrap: anywhere;
+}
+.forecast strong {
+  color: var(--accent);
+}
+.forecast button.recover {
+  color: #d0f5ff;
+  justify-self: start;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  padding: 3px 0;
+}
+.recover:hover {
+  background: #ffffff15;
+}
+.stress {
+  display: block;
+  margin: 18px 0 0;
+  padding: 20px;
+  border-block: 1px solid var(--line);
+  background: #f8fafc;
+}
+.stress p {
+  padding: 9px 0 14px;
+  font-size: 13px;
+}
+.stress table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.stress th,
+.stress td {
+  text-align: right;
+  padding: 10px 5px;
+  border-top: 1px solid var(--line);
+}
+.stress th:first-child {
+  text-align: left;
+}
+.stress tr:first-child th {
+  border: 0;
+}
+.stress td:last-child {
+  font-weight: 700;
+}
+.actions {
+  flex-wrap: wrap;
+}
+@media (min-width: 721px) and (max-width: 1080px) {
+  .wrap {
+    width: 96%;
+  }
+  nav .wrap {
+    gap: 10px;
+    height: 55px;
+  }
+  .brand {
+    font-size: 18px;
+  }
+  .tabs {
+    margin: 0 auto;
+    gap: 2px;
+  }
+  .tabs button {
+    padding-inline: 6px;
+    font-size: 12px;
+  }
+  .tabs button svg,
+  .reset svg,
+  .car > svg:first-child {
+    display: none;
+  }
+  .mode {
+    font-size: 11px;
+    white-space: nowrap;
+  }
+  main {
+    padding-top: 17px;
+  }
+  .title {
+    margin-bottom: 12px;
+  }
+  h1 {
+    font-size: 26px;
+  }
+  .rovo {
+    padding: 8px 13px;
+    gap: 7px;
+    margin-bottom: 12px;
+  }
+  .rovo small {
+    font-size: 11px;
+  }
+  .heroText {
+    padding: 17px 21px;
+    max-width: 65%;
+    font-size: 13px;
+  }
+  .hero h2 {
+    margin-top: 3px;
+    font-size: 23px;
+  }
+  .vehicle {
+    width: 34%;
+    right: 1%;
+  }
+  .actions {
+    margin-top: 12px;
+  }
+  article {
+    margin-top: 13px;
+  }
+  .timeline {
+    min-width: 0;
+    padding-right: 20px;
+  }
+  .lane {
+    grid-template-columns: 132px 1fr;
+    height: 59px;
+  }
+  .lane.axis {
+    height: 32px;
+  }
+  .axis > span {
+    padding-left: 13px;
+  }
+  .axis div span {
+    font-size: 10px;
+  }
+  .car {
+    padding: 0 9px 0 13px;
+    gap: 4px;
+  }
+  .car small {
+    font-size: 10px;
+  }
+  .block {
+    padding: 3px 4px;
+    top: 6px;
+    bottom: 6px;
+  }
+  .block b {
+    font-size: 10px;
+  }
+  .block span {
+    font-size: 11px;
+  }
+  .block svg {
+    width: 8px;
+    margin-right: 2px;
+  }
+  .block.brief {
+    padding-inline: 1px;
+    border-left-width: 2px;
+    text-align: center;
+  }
+  .brief b {
+    font-size: 9px;
+  }
+  .brief svg {
+    display: none;
+  }
+  .summary {
+    padding: 11px 14px;
+    min-height: 50px;
+    gap: 7px;
+  }
+  .legend {
+    gap: 10px;
+  }
+  .diff > div {
+    grid-template-columns: 74px 1fr 1.3fr 15px 1.3fr;
+    padding: 12px;
+    gap: 8px;
+    font-size: 12px;
+  }
+}
+@media (max-width: 720px) {
+  .title,
+  .commands,
+  .rovo {
+    flex-wrap: wrap;
+  }
+  .rovo .openGraph {
+    max-width: 100%;
+    padding: 5px 0;
+    border: 0;
+  }
+  .rovo > div {
+    width: 100%;
+  }
+  .rovo button {
+    font-size: 12px;
+  }
+  .mode {
+    padding: 5px 6px;
+    font-size: 10px;
+  }
+  .brand {
+    font-size: 17px;
+    gap: 6px;
+  }
+  .reset {
+    font-size: 11px;
+  }
+  .reset svg {
+    display: none;
+  }
+  .stress {
+    padding: 10px;
+  }
+  .stress table {
+    font-size: 11px;
+  }
+  .stress th,
+  .stress td {
+    padding: 8px 3px;
+  }
+  .commands button {
+    font-size: 12px;
+    padding: 9px;
+  }
+  .forecast {
+    font-size: 12px;
+  }
+}
+
+dialog .graph {
+  max-height: 145px;
+  overflow: auto;
+  margin-bottom: 10px;
+}
+dialog .graph > div {
+  padding-top: 6px;
+}
+dialog footer {
+  position: sticky;
+  bottom: -1px;
+  background: white;
+  padding-bottom: 8px;
+}
+.diff strong[data-kind='Lost eligibility'] {
+  color: #b03332;
+}
+.diff strong[data-kind='Recovered'] {
+  color: #127252;
+}
+.diff strong[data-kind='Displaced'] {
+  color: #935614;
+}
+.diff strong[data-kind='Moved'] {
+  color: #245789;
 }

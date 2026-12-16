@@ -21,9 +21,11 @@ export async function loadProject(request, projectId) {
   if (data.nextPageToken || data.isLast === false)
     throw Error('Too many requests. Narrow the last-drive label to one page.')
   if (!data.issues?.length)
-    throw Error('No last-drive issues in this project. See setup in README.')
+    throw Error(
+      'No visible last-drive requests. Check the labels and your Browse Projects permission.',
+    )
   const jobs = data.issues.map(({ key: id, fields: f, id: issueId }) => {
-    const labels = f.labels.filter((v) => v.startsWith('ld-'))
+    const labels = (f?.labels || []).filter((v) => v.startsWith('ld-'))
     const m = /^ld-(\d+)-(eu|us|any)-(41|42|any)-(h2|h3|any)-(\d+)-(\d+)$/.exec(
       labels[0],
     )
@@ -39,6 +41,21 @@ export async function loadProject(request, projectId) {
       id,
       title: f.summary,
       issueId,
+      fallback: (f.issuelinks || [])
+        .flatMap((link) => {
+          const x = link.inwardIssue || link.outwardIssue
+          return x?.key
+            ? [
+                {
+                  key: x.key,
+                  type: x.fields?.issuetype?.name || 'Linked issue',
+                  summary: x.fields?.summary || '',
+                  owner: x.fields?.assignee?.displayName || 'Owner unavailable',
+                },
+              ]
+            : []
+        })
+        .slice(0, 5),
       links: (f.issuelinks || [])
         .map((link) => (link.inwardIssue || link.outwardIssue)?.id)
         .filter(Boolean),

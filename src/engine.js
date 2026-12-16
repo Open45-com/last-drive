@@ -95,6 +95,38 @@ export function verify(cars, jobs, plan) {
   return true
 }
 
+const byKey = new Intl.Collator('en', { numeric: true })
+const earliest = (a, b) => a.start - b.start || a.car.localeCompare(b.car)
+
+// Recover a single-vehicle test if one existing booking can move without dropping any work.
+function repair(plan, sorted) {
+  const booked = new Map(plan.map((a, i) => [a.id, i]))
+  const jobs = new Map(sorted.map((j) => [j.id, j]))
+  for (const j of sorted) {
+    if (!j.only || booked.has(j.id)) continue
+    for (const option of j.choices) {
+      const conflicts = plan.filter((b) => overlaps(b, option))
+      if (conflicts.length > 1) continue
+      if (conflicts.length) {
+        const old = conflicts[0]
+        const replacement = jobs
+          .get(old.id)
+          .choices.filter(
+            (a) =>
+              !overlaps(a, option) &&
+              !plan.some((b) => b !== old && overlaps(a, b)),
+          )
+          .sort(earliest)[0]
+        if (!replacement) continue
+        plan[booked.get(old.id)] = replacement
+      }
+      booked.set(j.id, plan.length)
+      plan.push(option)
+      break
+    }
+  }
+}
+
 export function schedule(cars, jobs, mode = 'protect') {
   validate(cars, jobs)
   const details = jobs.map((j) => options(cars, j))
@@ -105,13 +137,14 @@ export function schedule(cars, jobs, mode = 'protect') {
       (mode === 'protect' &&
         (Number(b.only) - Number(a.only) ||
           a.choices.length - b.choices.length)) ||
-      a.id.localeCompare(b.id),
+      byKey.compare(a.id, b.id),
   )
   for (const j of sorted) {
     const free = j.choices.filter((a) => !plan.some((b) => overlaps(a, b)))
-    free.sort((a, b) => a.start - b.start || a.car.localeCompare(b.car))
+    free.sort(earliest)
     if (free.length) plan.push(free[0])
   }
+  if (mode === 'protect') repair(plan, sorted)
   verify(cars, jobs, plan)
   return details.map(({ choices, reason, ...j }) => {
     const at = plan.find((a) => a.id === j.id)

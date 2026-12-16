@@ -1,52 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { contextFor } from '../src/graph.js'
 import { analyze, explain } from '../src/index.js'
-const job = { id: 'LAB-1', issueId: '12', links: ['18', '18', 'not-an-id'] }
-const data = {
-  item0: {
-    key: 'LAB-1',
-    issueType: { name: 'Task' },
-    assignee: { name: 'Sam' },
-  },
-  item1: {
-    key: 'LAB-7',
-    issueType: { name: 'Bug' },
-    summary: 'Blank display',
-    assignee: { name: 'Robin' },
-  },
-}
-
-test('graph reads just visible linked IDs as Jira ARIs, returns defect and owner', async () => {
-  const result = await contextFor(
-    async (query, variables) => {
-      assert.match(query, /jiraWorkItem\(id: \$id1\)/)
-      assert.deepEqual(variables, {
-        id0: 'ari:cloud:jira:abc-123:issue/12',
-        id1: 'ari:cloud:jira:abc-123:issue/18',
-      })
-      return { data }
-    },
-    'abc-123',
-    job,
-  )
-  assert.equal(result.items[1].owner, 'Robin')
-  assert.equal(result.items[1].type, 'Bug')
-})
-test('graph denial, partial errors and missing context never leak data', async () => {
-  for (const fn of [
-    undefined,
-    async () => {
-      throw Error('forbidden')
-    },
-    async () => ({ data, errors: [{ message: 'secret' }] }),
-    async () => ({ data: { item1: data.item1 } }),
-  ]) {
-    const result = await contextFor(fn, 'abc-123', job)
-    assert.deepEqual(result.items, [])
-    assert.match(result.message, /unavailable/)
-  }
-})
 test('Rovo calculates a specific counterfactual and a 20 minute control', async () => {
   const payload = {
     projectId: 'sample',
@@ -63,7 +17,7 @@ test('Rovo calculates a specific counterfactual and a 20 minute control', async 
     window: '20',
   })
   assert.equal(restored.details[0].status, 'Assigned')
-  assert.equal(restored.scheduled, 21)
+  assert.equal(restored.scheduled, 22)
 })
 test('live analysis uses scoped Jira search and never falls back to synthetic requests', async () => {
   const payload = { projectId: '123', vehicleId: 'VX-01', window: 'withdrawn' }

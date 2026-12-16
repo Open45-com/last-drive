@@ -1,0 +1,46 @@
+# Last Drive · release evidence
+
+## Judge review
+
+The [Codegeist rules](https://codegeist2026.devpost.com/rules) weight five criteria equally. These are engineering assessments, not predicted scores.
+
+| Criterion | Evidence in this build | Remaining risk |
+| --- | --- | --- |
+| Technological implementation | Two deterministic schedulers, a bounded relocation pass, assignment validation, real Jira SDK, Rovo actions, Graph resolver and read-only MCP handler. | Live consent, Graph response and Rovo execution require verification on the updated development install. |
+| Design | Jira-first entry, explicit source labels, compact 850px timeline, editable requests, distinct loss and recovery states. | Browser tests simulate the iframe. Check actual project navigation and dialog height. |
+| Potential impact | The coordinator can request 35 minutes instead of guessing whether 20 will be enough. The planner names the affected tests and displaced bookings. | Reference fleet and seeded data only. No measured labor, defect-cost or delivery savings. |
+| Innovation | Compute the shortest successful five-minute return window, then model a separate withdrawal for every available car. The comparison shows gains and losses. | The heuristic does not prove a global optimum or handle concurrent technicians. |
+| Presentation | [One-minute walkthrough and prompts](JIRA-DEMO.md) include a negative control, recovery and explicit confirmation. | Live recording, public video, judge install link and submission remain outstanding. |
+
+## Controlled local results
+
+The fixture uses the same 30 requests and windows on each side. Each cell is Last Drive / priority-first. Counts of tests eligible on just one vehicle can change when a vehicle is removed. This is a sensitivity check, not a real-world benchmark.
+
+| Fleet | Single-vehicle tests scheduled | P1 scheduled | All scheduled |
+| --- | --- | --- | --- |
+| All five | 10 / 9 | 8 / 8 | 24 / 22 |
+| Without VX-01 | 10 / 9 | 7 / 7 | 21 / 20 |
+| Without VX-02 | 11 / 11 | 8 / 8 | 17 / 16 |
+| Without VX-03 | 10 / 8 | 6 / 6 | 18 / 18 |
+| Without VX-04 | 13 / 12 | 8 / 8 | 19 / 18 |
+| Without VX-05 | 11 / 10 | 6 / 6 | 18 / 19 |
+
+Without VX-05, one more exclusive request fits at the cost of one fewer test overall. Both plans cover six P1 requests. The product exposes that tradeoff in Compare. With VX-01 restored for 20 minutes the total is 22. Both original exclusive requests fit at 35 minutes. Increasing navigation duration by five minutes moves that threshold to 40. When no tested return can fit all required work, the app offers no guarantee.
+
+## Reproduce locally
+
+In the repository, run `npm ci`, `npm test`, `npm run build` and `npm run dev`. In a second terminal run `npm run test:ui` with installed Chrome. The packaged test intercepts every browser request locally and exercises the actual Forge bridge bundle under a simulated host, with 30 synthetic AUTO-style requests and linked IDs. These IDs do not attest to tenant contents. The standalone test uses port 5175.
+
+- The Node tests exercise both exported action handlers through the Forge API boundary with a mocked viewer. They also invoke the resolver through the actual Forge resolver wrapper with a simulated authenticated principal and HTTP response. Permission failures discard partial Graph data.
+- The hosted UI test covers the 850px project view, comparison, confirmation and rejection, a duration edit, reload, no results, denied import, REST fallback and Rovo sidebar launch. No real tenant call or AI response is simulated as proof of eligibility.
+- **Central retest** after rebuilding and deploying the new resolver binding, open the project and inspect Linked work. A successful Graph call logs last-drive.graph with status 200, reason success and a count. Confirm a positive count and match the linked key and owner to the source issue. A zero count means no visible nodes. HTTP, GraphQL, missing-context and transport failures are distinct. Logs use allowlisted fields and classifications only. They exclude issue IDs, summaries, owners, ARIs, raw errors, query text and payloads.
+- The [Forge viewer API](https://developer.atlassian.com/platform/forge/apis-reference/ui-api-bridge/requestTeamworkGraph/) uses api.asUser().requestTeamworkGraph in the backend. The resolver parses the HTTP response once and reads data.jiraWorkItemHierarchy.edges[].node. It builds the ARI from invocation context and the numeric Jira issue ID. No direct object lookup, browser gateway fetch or app impersonation is used.
+
+## Bonus evidence still needed
+
+1. **Best Agents** — show Last Drive Coordinator selected in Rovo, a real action invocation and a correct recovery explanation.
+2. **Atlassian MCP** — discover simulate-withdrawal through the Atlassian MCP server, run it with projectId 10203 and verify no Jira mutations. Calling the JavaScript function alone is insufficient.
+3. **Teamwork Graph** — demonstrate API consumption with a linked defect, owner and successful resolver count. A Graph explorer query or Jira REST fallback alone is insufficient.
+4. **Marketplace** — provide the published listing URL or actual Marketplace review ticket URL after a separately authorized submission. The [draft](MARKETPLACE.md) does not qualify.
+
+The [Rovo MCP documentation](https://developer.atlassian.com/platform/forge/manifest-reference/modules/rovo-mcp/) announces app.rovo enforcement on January 5, 2027. Central testing reported a successful earlier MCP invocation with incorrect AI attribution of backlog items. Recheck the new structured loss fields and agent prompt after redeployment. Central setup owns CLI compatibility checks, credentials, consent, deployment and all external changes.

@@ -1,63 +1,107 @@
-// Jira returns the visible link IDs. Resolve details through Teamwork Graph as the viewer.
-export async function contextFor(request, cloudId, job) {
-  const unavailable = {
-    message: 'Teamwork Graph context unavailable. Scheduling still works.',
-    items: [],
+// Backend only. Tenant and viewer come from the Forge invocation.
+export const query = `query LastDrive_Links($id: ID!) {
+  jiraWorkItemHierarchy(id: $id, kinds: [LINKED, BLOCKS, BLOCKED_BY], first: 5) {
+    edges { node { ... on JiraWorkItem { id key summary issueType { name } assignee { name } } } }
+    pageInfo { hasNextPage }
   }
-  if (
-    !request ||
-    !/^[a-zA-Z0-9-]+$/.test(cloudId || '') ||
-    !/^\d+$/.test(job.issueId)
-  )
-    return unavailable
-  const ids = [
-    ...new Set(
-      [job.issueId, ...(job.links || [])].filter((x) => /^\d+$/.test(x)),
-    ),
-  ].slice(0, 6)
-  const fields = ids.map(
-    (_, i) =>
-      'item' +
-      i +
-      ': jiraWorkItem(id: $id' +
-      i +
-      ') { key summary issueType { name } assignee { name } }',
-  )
-  const query =
-    'query LastDrive_Context(' +
-    ids.map((_, i) => '$id' + i + ': ID!').join(', ') +
-    ') { ' +
-    fields.join(' ') +
-    ' }'
-  const variables = Object.fromEntries(
-    ids.map((id, i) => [
-      'id' + i,
-      'ari:cloud:jira:' + cloudId + ':issue/' + id,
-    ]),
-  )
+}`
+
+const codes = new Set([
+  'FORBIDDEN',
+  'UNAUTHORIZED',
+  'UNAUTHENTICATED',
+  'ACCESS_DENIED',
+  'PERMISSION_DENIED',
+  'INSUFFICIENT_SCOPES',
+  'BAD_USER_INPUT',
+  'NOT_FOUND',
+  'GRAPHQL_VALIDATION_FAILED',
+  'GRAPHQL_PARSE_FAILED',
+  'INTERNAL_SERVER_ERROR',
+  'RATE_LIMITED',
+  'FieldUndefined',
+  'ValidationError',
+  'DataFetchingException',
+])
+const paths = new Set([
+  'jiraWorkItemHierarchy',
+  'edges',
+  'node',
+  'id',
+  'key',
+  'summary',
+  'issueType',
+  'name',
+  'assignee',
+  'pageInfo',
+  'hasNextPage',
+])
+export async function readLinks(
+  { context, payload },
+  request,
+  log = (entry) => console.info('last-drive.graph', entry),
+) {
+  let status = 0
+  const fail = (reason, error) => {
+    const code =
+      error?.extensions?.code ??
+      error?.extensions?.classification ??
+      error?.errorType
+    const path = Array.isArray(error?.path)
+      ? error.path
+          .slice(0, 10)
+          .map((k) => (paths.has(k) ? k : typeof k === 'number' ? '[]' : '?'))
+          .join('.')
+      : ''
+    log({
+      status,
+      reason,
+      code: codes.has(code) ? code : code ? 'OTHER' : '',
+      path,
+    })
+    return { source: 'unavailable', items: [] }
+  }
+  const tenant =
+    /^ari:cloud:jira::site\/([a-zA-Z0-9-]+)$/.exec(
+      context?.installContext || '',
+    )?.[1] || context?.cloudId
+  if (!context?.accountId) return fail('missing_viewer')
+  if (!/^[a-zA-Z0-9-]{1,64}$/.test(tenant || '')) return fail('missing_tenant')
+  if (!/^\d{1,20}$/.test(payload?.issueId || '')) return fail('invalid_issue')
   try {
-    const result = await request(query, variables)
-    if (result.errors?.length || result.data?.item0?.key !== job.id)
-      return unavailable
-    const items = ids.flatMap((_, i) => {
-      const x = result.data['item' + i]
-      if (!x?.key || !x.issueType?.name) return []
+    const response = await request(query, {
+      id: 'ari:cloud:jira:' + tenant + ':issue/' + payload.issueId,
+    })
+    status = Number.isInteger(response.status) ? response.status : 0
+    let body
+    try {
+      body = await response.json()
+    } catch {
+      return fail(response.ok ? 'invalid_json' : 'http_error')
+    }
+    if (!response.ok) return fail('http_error', body?.errors?.[0])
+    if (body?.errors?.length) return fail('graphql_error', body.errors[0])
+    const connection = body?.data?.jiraWorkItemHierarchy
+    if (!Array.isArray(connection?.edges)) return fail('missing_connection')
+    const items = connection.edges.slice(0, 5).flatMap((edge) => {
+      const x = edge?.node
+      if (typeof x?.key !== 'string' || !x.key) return []
       return [
         {
           key: x.key,
-          type: i ? x.issueType.name : 'Request',
+          type: x.issueType?.name || 'Linked issue',
+          summary: x.summary || '',
           owner: x.assignee?.name || 'Owner unavailable',
-          summary: i ? x.summary : '',
         },
       ]
     })
+    log({ status, reason: 'success', count: items.length })
     return {
+      source: 'graph',
       items,
-      message: items.length
-        ? 'Teamwork Graph · request and up to five visible links'
-        : unavailable.message,
+      more: connection.pageInfo?.hasNextPage === true,
     }
   } catch {
-    return unavailable
+    return fail('transport_error')
   }
 }

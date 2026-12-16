@@ -1,3 +1,4 @@
+import { returnPlan, count } from './analysis.js'
 import api, { route } from '@forge/api'
 import { fleet, requests } from './sample.js'
 import { changes, schedule, slot } from './engine.js'
@@ -5,6 +6,40 @@ import { loadProject } from './jira.js'
 
 const jiraSearch = (_, options) =>
   api.asUser().requestJira(route`/rest/api/3/search/jql`, options)
+
+export function transition(before, after) {
+  const prior = new Map(before.map((j) => [j.id, j]))
+  const keys = (predicate) =>
+    after.filter((j) => predicate(prior.get(j.id), j)).map((j) => j.id)
+  const newlyUnassigned = keys((a, b) => a.at && !b.at)
+  const alreadyUnassigned = keys((a, b) => !a.at && !b.at)
+  const moved = keys((a, b) => a.at && b.at && slot(a.at) !== slot(b.at))
+  const recovered = keys((a, b) => !a.at && b.at)
+  const scheduledBefore = count(before),
+    scheduledAfter = count(after)
+  return {
+    summary:
+      scheduledBefore +
+      ' → ' +
+      scheduledAfter +
+      ' scheduled. Newly unassigned: ' +
+      newlyUnassigned.length +
+      (newlyUnassigned.length ? ' (' + newlyUnassigned.join(', ') + ')' : '') +
+      '. ' +
+      alreadyUnassigned.length +
+      ' were already unassigned and remain so. ' +
+      moved.length +
+      ' moved. ' +
+      recovered.length +
+      ' recovered.',
+    scheduledBefore,
+    scheduledAfter,
+    newlyUnassigned,
+    alreadyUnassigned,
+    moved,
+    recovered,
+  }
+}
 
 export async function analyze(
   { projectId, vehicleId, issueKey, window },
@@ -28,10 +63,20 @@ export async function analyze(
   )
   const original = schedule(fleet, jobs),
     rows = schedule(cars, jobs)
-  const affected = changes(original, rows)
+  const before =
+    window === '20'
+      ? schedule(
+          fleet.map((c) => (c.id === vehicleId ? { ...c, off: true } : c)),
+          jobs,
+        )
+      : original
+  const delta = transition(before, rows)
+  const affected = changes(before, rows)
   const focus = issueKey
     ? rows.filter((j) => j.id === issueKey)
-    : rows.filter((j) => !j.at)
+    : rows.filter((j) =>
+        window === 'withdrawn' ? delta.newlyUnassigned.includes(j.id) : !j.at,
+      )
   if (issueKey && !focus.length)
     throw Error('No matching visible test request.')
   const details = focus.slice(0, 10).map((j) => {
@@ -76,12 +121,20 @@ export async function analyze(
     }
   })
   return {
+    ...delta,
+    comparison:
+      window === '20'
+        ? 'withdrawn to 20-minute return'
+        : window === 'withdrawn'
+          ? 'original to withdrawn'
+          : 'original unchanged',
     source: sample
       ? 'Synthetic sample'
       : 'Jira project ' + projectId + ' · visible last-drive requests',
     fleet: 'Reference vehicles only, unsaved UI edits excluded',
     vehicleId,
     window,
+    recovery: vehicleId === 'VX-01' ? returnPlan(fleet, jobs) : undefined,
     scheduled: rows.filter((j) => j.at).length,
     total: rows.length,
     changes: affected.slice(0, 30),

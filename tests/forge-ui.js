@@ -1,3 +1,5 @@
+import { requests } from '../src/sample.js'
+import { execFileSync } from 'node:child_process'
 import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
 
@@ -6,7 +8,7 @@ const b = await chromium.launch({
   channel: process.env.BROWSER_CHANNEL || 'chrome',
 })
 try {
-  const p = await b.newPage()
+  const p = await b.newPage({ viewport: { width: 1000, height: 1020 } })
   p.setDefaultTimeout(5000)
   const calls = []
   p.on('console', (msg) => {
@@ -18,36 +20,45 @@ try {
     if (url.pathname === '/test-host')
       return r.fulfill({
         contentType: 'text/html',
-        body: '<iframe width="1100" height="760" src="/app/index.html"></iframe>',
+        body: '<iframe width="850" height="950" src="/app/index.html"></iframe>',
       })
     if (!/^\/app\/(index\.html|assets\/[a-zA-Z0-9_.-]+)$/.test(url.pathname))
       return r.abort()
     return r.fulfill({ path: 'dist/' + url.pathname.slice(5) })
   })
-  await p.addInitScript(() => {
+  const fields = JSON.parse(
+    execFileSync(process.execPath, ['tools-demo.mjs'], { encoding: 'utf8' }),
+  )
+  assert.equal(fields.length, requests.length)
+  const issues = fields.map((f, i) => ({
+    id: String(i + 1),
+    key: 'AUTO-' + (i + 1),
+    fields: {
+      ...f,
+      priority: { name: f.priority },
+      issuelinks: [
+        { outwardIssue: { id: String(i + 31), key: 'AUTO-' + (i + 31) } },
+      ],
+    },
+  }))
+  await p.addInitScript((issues) => {
+    const variant = location.search.slice(1)
+    window.mode = variant
     window.__bridge = {
       callBridge: async (method, args) => {
         if (method === 'getContext')
-          return { cloudId: 'abc-123', extension: { project: { id: '10001' } } }
+          return {
+            cloudId: 'abc-123',
+            extension: { project: { id: '10203', key: 'AUTO' } },
+          }
         if (method === 'fetchProduct') {
           console.log('mock:' + args.restPath)
           const body = JSON.stringify({
-            issues: [
-              {
-                key: 'CAR-7',
-                id: '10',
-                fields: {
-                  issuelinks: [{ outwardIssue: { id: '11' } }],
-                  summary: 'Test display',
-                  labels: ['last-drive', 'ld-20-eu-42-h3-0-45'],
-                  priority: { name: 'High' },
-                },
-              },
-            ],
+            issues: window.mode === 'empty' ? [] : issues,
           })
           return {
             body,
-            status: 200,
+            status: window.mode === 'deny' ? 403 : 200,
             statusText: 'OK',
             headers: { 'content-type': 'application/json' },
           }
@@ -56,41 +67,91 @@ try {
           console.log('mock:' + args.agentKey + ' ' + args.prompt)
           return true
         }
-        if (method === 'requestTeamworkGraph') {
-          if (args.variables.id1 !== 'ari:cloud:jira:abc-123:issue/11')
-            throw Error('Bad ARI')
+        if (method === 'invoke') {
+          if (
+            args.functionKey !== 'linked-defects' ||
+            args.payload.issueId !== '2'
+          )
+            throw Error('Bad Graph call')
+          if (window.mode === 'graphDenied')
+            return { source: 'unavailable', items: [] }
           return {
-            data: {
-              item0: { key: 'CAR-7', issueType: { name: 'Task' } },
-              item1: {
-                key: 'CAR-8',
-                issueType: { name: 'Bug' },
+            source: 'graph',
+            items: [
+              {
+                key: 'AUTO-32',
+                type: 'Bug',
                 summary: 'Display timeout',
-                assignee: { name: 'Morgan' },
+                owner: 'Morgan',
               },
-            },
+            ],
           }
         }
       },
     }
-  })
+  }, issues)
   await p.goto('https://jira.test/test-host')
   const app = p.frameLocator('iframe')
   const button = (name) => app.getByRole('button', { name, exact: true })
+  await app.getByText('AUTO · 30 Jira requests').waitFor()
+  await app.getByText('AUTO-32 · Morgan').waitFor()
+  const frame = p.frames().find((f) => f.url().includes('/app/'))
+  const capture = async (name) => {
+    await frame.evaluate(() => document.fonts.ready)
+    assert.deepEqual(
+      await frame.evaluate(() =>
+        [
+          ...document.querySelectorAll(
+            'html,nav .wrap,.scroll,.title,.rovo,.commands,.summary,.stress,.diff,article',
+          ),
+        ]
+          .filter((el) => el.scrollWidth > el.clientWidth + 1)
+          .map((el) => el.className),
+      ),
+      [],
+    )
+    if (process.env.CAPTURE)
+      await p.locator('iframe').screenshot({ path: 'dist/' + name + '.png' })
+  }
+  await capture('jira')
+  assert.equal(await app.locator('.block').count(), 24)
   await button('Load Jira').click()
-  await app.getByText('Jira draft', { exact: true }).waitFor()
+  await button('Cancel').click()
+  await button('Remove VX-01').click()
+  await app.getByText('4 affected', { exact: false }).waitFor()
+  await capture('lost')
+  await button('Restore for 20 min').click()
+  await app.getByText('Still at risk: AUTO-3').waitFor()
+  await app.getByText('Protect all 2 by 09:35').click()
+  await app.getByText('All original exclusive tests recovered.').waitFor()
+  await button('Use original 45 min').click()
+  await button('Compare').click()
+  await app.getByText('Without VX-05').waitFor()
+  await capture('compare')
+  await button('Schedule').click()
   const opened = p.waitForEvent('console', (m) =>
     m.text().startsWith('mock:drive-coordinator'),
   )
   await app.getByText('Ask Rovo').click()
   await opened
-  assert.match(calls.pop(), /drive-coordinator .*projectId 10001/)
-  await app.locator('.block').click()
+  assert.match(calls.pop(), /drive-coordinator .*projectId 10203/)
+  await app.locator('.openGraph').click()
   await app.getByText('Owner · Morgan').waitFor()
   await button('Cancel').click()
+  await app.locator('.block').first().click()
+  await app.getByLabel('Duration').selectOption('50')
+  await button('Save & replan').click()
+  await app.locator('.queue').getByText('AUTO-2', { exact: true }).waitFor()
+  await button('Load Jira').click()
+  await button('Reload project').click()
+  await app.getByText('AUTO-32 · Morgan').waitFor()
+  assert.equal(calls.pop(), '/rest/api/3/search/jql')
   await button('Review plan').click()
-  await app.locator('pre').getByText(/CAR-7/).waitFor()
-  const submit = button('Confirm & post to CAR-7')
+  await app
+    .locator('pre')
+    .getByText(/AUTO-2/)
+    .waitFor()
+  const submit = button('Confirm & post to AUTO-1')
   assert.ok(await submit.isDisabled())
   await app.getByLabel('Shift date').fill('2026-12-19')
   await app.getByText('Close', { exact: true }).click()
@@ -100,8 +161,41 @@ try {
   await app.getByText(/Proposal posted/).waitFor()
   assert.deepEqual(calls, [
     '/rest/api/3/search/jql',
-    '/rest/api/3/issue/CAR-7/comment',
+    '/rest/api/3/issue/AUTO-1/comment',
   ])
+  await button('Load Jira').click()
+  await frame.evaluate(() => {
+    window.mode = 'deny'
+  })
+  await button('Reload project').click()
+  await app.getByText(/403/).waitFor()
+  assert.equal(await app.locator('.block').count(), 0)
+  await frame.evaluate(() => {
+    window.mode = 'empty'
+  })
+  await button('Load Jira').click()
+  await app
+    .getByText('No visible last-drive requests.', { exact: false })
+    .waitFor()
+  await button('Explore sample data').click()
+  await app.getByText('Sample data', { exact: true }).waitFor()
+  await frame.evaluate(() => {
+    window.mode = 'graphDenied'
+  })
+  await button('Load Jira').click()
+  await app.getByText('Jira REST · AUTO-32', { exact: false }).waitFor()
+  assert.equal(await app.getByText(/Morgan/).count(), 0)
+  await app.locator('.openGraph').click()
+  await app.getByText('Teamwork Graph unavailable', { exact: false }).waitFor()
+  await button('Cancel').click()
+  await button('Review plan').click()
+  await app.getByLabel('Shift date').fill('2026-12-20')
+  await frame.evaluate(() => {
+    window.mode = 'deny'
+  })
+  await submit.click()
+  await app.getByText(/Jira returned 403/).waitFor()
+  assert.equal(await app.locator('.block').count(), 24)
   console.log(
     'Mock Forge iframe import, cancel and explicit confirmation passed.',
   )

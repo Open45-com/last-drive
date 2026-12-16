@@ -16,7 +16,7 @@ try {
   const check = async (s) => p.getByText(s, { exact: false }).first().waitFor()
   await p.goto('http://127.0.0.1:5175/')
   await check('VX-01 leaves in 45 min')
-  assert.equal(await p.locator('.block').count(), 23)
+  assert.equal(await p.locator('.block').count(), 24)
   await click('Remove VX-01')
   await check('4 affected')
   await check('Displaced')

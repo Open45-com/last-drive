@@ -9,7 +9,7 @@ const off = fleet.map((c, i) => (i ? c : { ...c, off: true }))
 
 test('identical inputs, both strategies valid, baseline displaces navigation', () => {
   const base = schedule(fleet, requests, 'first')
-  assert.equal(plan(original).length, 23)
+  assert.equal(plan(original).length, 24)
   assert.equal(plan(base).length, 22)
   assert.equal(base[2].status, 'Tradeoff')
   assert.equal(original[2].at.car, 'VX-01')

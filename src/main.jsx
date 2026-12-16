@@ -1,3 +1,5 @@
+import { FleetChecks, Outcome } from './Impact.jsx'
+import { returnPlan } from './analysis.js'
 import { AskRovo, Context } from './Context.jsx'
 import React, { useState, useEffect, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -211,7 +213,12 @@ function Timeline({ cars, rows, edit }) {
                     key={j.id}
                     title={j.id + ' · ' + j.title + ' · ' + slot(j.at)}
                     onClick={() => edit(j)}
-                    className={'block p' + j.priority}
+                    aria-label={j.id + ' · ' + j.title + ' · ' + slot(j.at)}
+                    className={
+                      'block p' +
+                      j.priority +
+                      (j.duration <= 10 ? ' brief' : '')
+                    }
                     style={{
                       left: pct(j.at.start),
                       width: 'calc(' + pct(j.duration) + ' - 3px)',
@@ -271,7 +278,7 @@ function Diff({ delta }) {
       {delta.map((d) => (
         <div key={d.id}>
           <code>{d.id}</code>
-          <strong>{d.kind}</strong>
+          <strong data-kind={d.kind}>{d.kind}</strong>
           <span>{d.from}</span>
           <ArrowRight size={15} />
           <span>{d.to}</span>
@@ -282,7 +289,7 @@ function Diff({ delta }) {
   )
 }
 const count = (rows) => rows.filter((j) => j.at).length
-function Compare({ rows, base }) {
+function Compare({ rows, base, cars, jobs }) {
   const protectedJobs = rows.filter(
     (j) =>
       j.at &&
@@ -308,7 +315,8 @@ function Compare({ rows, base }) {
         Both plans run P1 first, then P2 and P3. Priority-first breaks ties by
         issue key. Last Drive puts single-vehicle tests first within each
         priority, then tests with fewer start options. Both take the earliest
-        free slot.
+        free slot. Last Drive then tries moving one booking to fit a
+        single-vehicle test without dropping another test.
       </p>
       {[
         ['All requests', () => true],
@@ -335,6 +343,7 @@ function Compare({ rows, base }) {
           })}
         </div>
       ))}
+      <FleetChecks cars={cars} jobs={jobs} />
       <header>
         <h2>Priority-first → Last Drive</h2>
       </header>
@@ -351,6 +360,9 @@ function App() {
     [delta, update] = useState(null)
   const [q, search] = useState(''),
     [filter, choose] = useState('All')
+  const [enter, entry] = useState(
+    window.parent !== window ? 'loading' : 'ready',
+  )
   const [bridge, connect] = useState(null),
     [live, source] = useState(null),
     [notice, say] = useState(''),
@@ -362,22 +374,28 @@ function App() {
       import('@forge/bridge')
         .then(async (b) => {
           const context = await b.view.getContext()
-          if (context.extension?.project?.id)
-            connect({
-              request: b.requestJira,
-              graph: b.requestTeamworkGraph,
-              cloudId: context.cloudId,
-              rovo: b.rovo,
-              id: context.extension.project.id,
-            })
+          if (!context.extension?.project?.id) throw Error('Missing project')
+          const client = {
+            request: b.requestJira,
+            invoke: b.invoke,
+            rovo: b.rovo,
+            id: context.extension.project.id,
+            key: context.extension.project.key,
+          }
+          connect(client)
+          await load(client)
         })
-        .catch(() => say('Jira connection unavailable. Using sample data.'))
+        .catch(() => {
+          say(
+            'Jira project context unavailable. Open Last Drive from the project navigation.',
+          )
+          entry('failed')
+        })
   }, [])
   const rows = schedule(cars, jobs),
     base = schedule(cars, jobs, 'first')
   const car = cars[0],
-    lost = rows.filter((j) => !j.at),
-    exclusive = rows.filter((j) => j.choicesCar === car.id && j.only && j.at)
+    lost = rows.filter((j) => !j.at)
   const close = () => {
     if (!busy) open(null)
   }
@@ -398,7 +416,10 @@ function App() {
     apply({ ...state, [key]: state[key].map((x) => (x.id === v.id ? v : x)) })
   }
   function reset() {
-    if (!live) localStorage.removeItem(storage)
+    if (!live)
+      try {
+        localStorage.removeItem(storage)
+      } catch {}
     set(live ? read() : sample)
     source(null)
     go(0)
@@ -408,10 +429,11 @@ function App() {
     say('')
     close()
   }
-  async function load() {
+  async function load(client = bridge) {
+    entry('loading')
     lock(true)
     try {
-      const jobs = await loadProject(bridge.request, bridge.id)
+      const jobs = await loadProject(client.request, client.id)
       set({ cars: fleet, jobs })
       source(jobs.map((j) => j.id))
       select(jobs[0].id)
@@ -420,11 +442,11 @@ function App() {
       go(0)
       choose('All')
       search('')
-      say(
-        'Jira requests loaded. Fleet and hours are sample defaults. Review before publishing.',
-      )
+      say('')
+      entry('ready')
     } catch (e) {
       say(e.message)
+      entry('failed')
     } finally {
       lock(false)
     }
@@ -456,16 +478,52 @@ function App() {
       (j.id + ' ' + j.title).toLowerCase().includes(q.toLowerCase()),
   )
   const remaining = car.end - car.start
-  const fullWindow =
-    !car.off && car.end < 45
-      ? schedule(
-          cars.map((c) => (c === car ? { ...c, end: 45 } : c)),
-          jobs,
-        )
-      : rows
-  const missing = rows.filter(
-    (j, i) => j.status === 'No slot' && fullWindow[i].status !== 'No slot',
-  )
+  const forecast = React.useMemo(() => returnPlan(cars, jobs), [cars, jobs])
+  const focus =
+    jobs.find((j) => forecast.ids.includes(j.id) && j.links?.length) ||
+    jobs.find((j) => j.links?.length) ||
+    jobs[0]
+  if (enter !== 'ready')
+    return (
+      <main className="wrap">
+        <article className="entry">
+          <div className="brand">
+            <i />
+            Last Drive
+          </div>
+          {enter === 'loading' ? (
+            <p role="status">Loading visible Jira test requests…</p>
+          ) : (
+            <>
+              <h2>Connect this project</h2>
+              <p role="alert">{notice}</p>
+              <p>
+                Tag a Jira request with <code>last-drive</code> and{' '}
+                <code>ld-20-eu-42-h3-0-45</code> for a 20-minute EU test on
+                software 4.2 and hardware H3 between 09:00 and 09:45. Use a
+                standard priority. Link a Bug to show its owner.
+              </p>
+              <footer>
+                <button
+                  onClick={() => {
+                    if (live) reset()
+                    say('')
+                    entry('ready')
+                  }}
+                >
+                  Explore sample data
+                </button>
+                {bridge && (
+                  <button className="primary" onClick={() => load()}>
+                    Load Jira
+                  </button>
+                )}
+              </footer>
+            </>
+          )}
+        </article>
+      </main>
+    )
   return (
     <>
       <nav>
@@ -490,14 +548,14 @@ function App() {
             })}
           </div>
           <span className="mode">
-            <FlaskConical />
-            {live ? 'Jira draft' : 'Sample data'}
+            {!live && <FlaskConical />}
+            {live
+              ? (bridge.key || live[0].split('-')[0]) +
+                ' · ' +
+                jobs.length +
+                ' Jira requests'
+              : 'Sample data'}
           </span>
-          {bridge && !live && (
-            <button disabled={busy} onClick={load}>
-              Load Jira
-            </button>
-          )}
           <button
             className="reset"
             disabled={busy}
@@ -518,16 +576,34 @@ function App() {
               {['Fleet schedule', 'Test requests', 'Plan comparison'][tab]}
             </h1>
           </div>
-          <button
-            className="primary"
-            disabled={busy}
-            onClick={() => open('review')}
-          >
-            Review plan <ArrowRight />
-          </button>
+          <div className="commands">
+            {bridge && (
+              <button
+                className="jiraLoad"
+                disabled={busy}
+                onClick={() => (live ? open('refresh') : load())}
+              >
+                Load Jira
+              </button>
+            )}
+            <button
+              className="primary"
+              disabled={busy}
+              onClick={() => open('review')}
+            >
+              Review plan <ArrowRight />
+            </button>
+          </div>
         </header>
         {bridge && (
-          <AskRovo bridge={bridge} live={live} car={car} notify={say} />
+          <AskRovo
+            bridge={bridge}
+            live={live}
+            car={car}
+            notify={say}
+            focus={focus}
+            edit={open}
+          />
         )}
         {notice && (
           <p className="notice" role="status">
@@ -552,22 +628,13 @@ function App() {
                       ? 'VX-01 available for ' + remaining + ' min'
                       : 'VX-01 leaves in ' + remaining + ' min'}
                 </h2>
-                <div>
-                  {car.off
-                    ? 'Restore a 20-minute window to see what you can recover.'
-                    : exclusive.length
-                      ? (exclusive.length > 3
-                          ? exclusive.length + ' tests'
-                          : exclusive.map((j) => j.id).join(' and ')) +
-                        ' can only run on this prototype.'
-                      : 'No exclusive tests scheduled on this prototype.'}
-                </div>
-                {missing.length > 0 && (
-                  <div>
-                    Still outside the shorter window:{' '}
-                    {missing.map((j) => j.id).join(', ')}.
-                  </div>
-                )}
+                <Outcome
+                  car={car}
+                  rows={rows}
+                  base={base}
+                  forecast={forecast}
+                  save={save}
+                />
                 <div className="actions">
                   {car.off ? (
                     <button
@@ -677,9 +744,30 @@ function App() {
             <Queue rows={result} edit={open} />
           </article>
         )}
-        {tab === 2 && <Compare rows={rows} base={base} />}
+        {tab === 2 && (
+          <Compare rows={rows} base={base} cars={cars} jobs={jobs} />
+        )}
       </main>
-      {modal === 'reset' ? (
+      {modal === 'refresh' ? (
+        <Modal title="Reload Jira requests?" close={close}>
+          <p>
+            Reload the visible project requests and reference fleet. This
+            discards unsaved draft changes.
+          </p>
+          <footer>
+            <button onClick={close}>Cancel</button>
+            <button
+              className="primary"
+              onClick={() => {
+                close()
+                load()
+              }}
+            >
+              Reload project
+            </button>
+          </footer>
+        </Modal>
+      ) : modal === 'reset' ? (
         <Modal
           title={live ? 'Leave Jira draft?' : 'Reset sample data?'}
           close={close}
