@@ -1235,3 +1235,47 @@ dialog footer {
     flex-wrap: wrap;
   }
 }
+
+.dateChoices,
+.delivery {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.dateChoices {
+  justify-content: flex-end;
+  margin-top: 9px;
+}
+.dateChoices small {
+  margin: 0 auto 0 0;
+}
+.dateChoices button {
+  background: #edf3f8;
+  color: #24537e;
+  font-size: 12px;
+  padding: 7px 12px;
+}
+.dateChoices button[aria-pressed='true'] {
+  background: #193c60;
+  color: white;
+}
+.delivery {
+  justify-content: space-between;
+  margin: 0 0 14px;
+}
+.delivery span {
+  flex: 1 1 260px;
+}
+.delivery.verified {
+  background: #e5f7ef;
+  color: #155c4b;
+}
+.delivery.unknown,
+.delivery.unverified {
+  background: #fff1da;
+  color: #77400d;
+}
+dialog input[type='date'] {
+  min-width: 0;
+}

@@ -46,9 +46,9 @@ Record actual product footage. If an action is unavailable, omit the claim or sh
 
 | Bonus | Evidence available | Still needed |
 | --- | --- | --- |
-| Best Agents | Forge rovo:agent with scheduling actions. Central testing previously opened live Rovo. Local tests cover the corrected 35-minute prompt and action. | Capture a real response using the selected 35-minute window and correct baseline. |
+| Best Agents | Forge rovo:agent with scheduling actions. Central testing verified the live 35-minute answer including displaced AUTO-7. | Record the 35-minute response and its comparison with withdrawal. |
 | Atlassian MCP | Central testing reported a successful Rovo Studio invocation. Local regression tests separate new losses from backlog. | Capture the current tool output and check that the AI explanation preserves that distinction. |
 | Teamwork Graph | Central testing confirmed Graph-linked results for AUTO-2 and AUTO-3. AUTO-7 used Jira REST fallback. | Show a positive Graph result in the recording. Do not present fallback as Graph evidence. |
 | Marketplace | [Listing copy and checklist](MARKETPLACE.md) prepared. | Actual published listing URL or Marketplace review ticket URL. No qualifying evidence yet. |
 
-**Before submission** — Supply the judge installation URL, public video URL and any eligible Marketplace evidence. Verify installation and the optional practice setup in a fresh sandbox. Confirm the authorized Jira comment flow. The new setup was tested only against local mocks. This document is a draft and has not been submitted.
+**Before submission** — Supply the judge installation URL, public video URL and any eligible Marketplace evidence. Verify installation and the optional practice setup in a fresh sandbox. Confirm the authorized Jira comment flow. Central setup previewed practice creation on 2.4.0 in a project without tagged requests and stopped before creation. Practice writes and the revised comment flow have only mock coverage. A full cross-site installation remains unverified. This document is a draft and has not been submitted.

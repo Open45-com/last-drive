@@ -100,5 +100,9 @@ permissions:
       - unsafe-inline
 app:
   id: ari:cloud:ecosystem::app/fe1305d9-0733-4dea-b29d-6d980473ab0a
+  rovo:
+    tag: lastdrv
+    description: Simulate prototype withdrawal and identify tests that lose their only eligible vehicle.
+    keywords: [prototype, schedule, vehicle, testing]
   runtime:
     name: nodejs22.x

@@ -1,4 +1,4 @@
-import { slot, verify, validate } from './engine.js'
+import { slot, validate } from './engine.js'
 
 export class EmptyProject extends Error {}
 
@@ -90,45 +90,4 @@ export function proposal(rows, date) {
         (j.at ? slot(j.at) : j.status + ' — ' + j.reason),
     ),
   ].join('\n')
-}
-
-export async function publish({
-  request,
-  confirmed,
-  target,
-  imported,
-  cars,
-  rows,
-  date,
-}) {
-  if (
-    confirmed !== true ||
-    !imported?.includes(target) ||
-    !rows.length ||
-    rows.some((j) => !imported.includes(j.id)) ||
-    !/^\d{4}-\d{2}-\d{2}$/.test(date)
-  )
-    throw Error('Confirm an imported Jira plan first.')
-  verify(
-    cars,
-    rows,
-    rows.flatMap((j) => (j.at ? [j.at] : [])),
-  )
-  const message = proposal(rows, date)
-  if (message.length > 30000) throw Error('Plan exceeds comment limit.')
-  const content = message
-    .split('\n')
-    .map((text) => ({ type: 'paragraph', content: [{ type: 'text', text }] }))
-  const response = await request(
-    '/rest/api/3/issue/' + encodeURIComponent(target) + '/comment',
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ body: { type: 'doc', version: 1, content } }),
-    },
-  )
-  if (!response.ok)
-    throw Error(
-      'Jira returned ' + response.status + '. Check the issue before retrying.',
-    )
 }

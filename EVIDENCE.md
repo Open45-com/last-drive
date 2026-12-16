@@ -6,7 +6,7 @@ The [Codegeist rules](https://codegeist2026.devpost.com/rules) weight five crite
 
 | Criterion | Evidence in this build | Remaining risk |
 | --- | --- | --- |
-| Technological implementation | Two deterministic schedulers, a bounded relocation pass, assignment validation, real Jira SDK, Rovo actions, Graph resolver and read-only MCP handler. | Live consent, Graph response and Rovo execution require verification on the updated development install. |
+| Technological implementation | Two deterministic schedulers, a bounded relocation pass, assignment validation, real Jira SDK, Rovo actions, Graph resolver and read-only MCP handler. | Fresh-site consent and the latest proposal delivery changes still need live verification. |
 | Design | Jira-first entry, explicit source labels, compact 850px timeline, editable requests, distinct loss and recovery states. | Browser tests simulate the iframe. Check actual project navigation and dialog height. |
 | Potential impact | The coordinator can request 35 minutes instead of guessing whether 20 will be enough. The planner names the affected tests and displaced bookings. | Reference fleet and seeded data only. No measured labor, defect-cost or delivery savings. |
 | Innovation | Compute the shortest successful five-minute return window, then model a separate withdrawal for every available car. The comparison shows gains and losses. | The heuristic does not prove a global optimum or handle concurrent technicians. |
@@ -49,6 +49,12 @@ In the repository, run `npm ci`, `npm test`, `npm run build` and `npm run dev`. 
 - The hosted UI test covers the 850px project view, comparison, confirmation and rejection, a duration edit, reload, no results, denied import, REST fallback and Rovo sidebar launch. No real tenant call or AI response is simulated as proof of eligibility.
 - **Central retest** after rebuilding and deploying the new resolver binding, open the project and inspect Linked work. A successful Graph call logs last-drive.graph with status 200, reason success and a count. Confirm a positive count and match the linked key and owner to the source issue. A zero count means no visible nodes. HTTP, GraphQL, missing-context and transport failures are distinct. Logs use allowlisted fields and classifications only. They exclude issue IDs, summaries, owners, ARIs, raw errors, query text and payloads.
 - The [Forge viewer API](https://developer.atlassian.com/platform/forge/apis-reference/ui-api-bridge/requestTeamworkGraph/) uses api.asUser().requestTeamworkGraph in the backend. The resolver requests only data.jiraWorkItemHierarchy.edges[].node.id, accepts same-site issue ARIs or numeric IDs, deduplicates up to five results and uses one viewer-scoped [Jira bulk fetch](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issues/#api-rest-api-3-issue-bulkfetch-post) for summary, type and assignee. The count is the number of visible hydrated results. Graph failures and hydration failures use distinct static reasons. The strip, editor and at-risk rows share one lookup per issue per import. Reload to refresh the snapshot. It builds the ARI from invocation context and the numeric Jira issue ID. No direct object lookup, browser gateway fetch or app impersonation is used.
+
+## Central development-site results
+
+Central setup reported a live 2.4.0 practice preview in a project without tagged work and deliberately stopped before creation. Live Rovo correctly described the 35-minute return, including displaced AUTO-7. Graph supplied linked results for AUTO-2 and AUTO-3. AUTO-7 used Jira REST fallback. This does not establish a full cross-site installation. Central setup separately verified remote-backed Forge CLI 16.2.0 lint and deployment with app.rovo in a scratch copy.
+
+Local tests exercise date shortcuts, stale imports, duplicate confirmation, ambiguous transport failures, exact Jira comment ID and body verification, and the focused comment link in an 850px mock host. Practice writes and the revised delivery flow still require authorized live testing. No reservation is created.
 
 ## Bonus evidence still needed
 

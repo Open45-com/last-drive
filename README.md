@@ -54,26 +54,19 @@ The browser tests use installed Google Chrome, or set `$env:BROWSER_CHANNEL = 'm
 
 ## Forge development path
 
-Central setup registered the app. Preserve the existing manifest ID. Installation, distribution and live writes remain unverified.
+Central setup registered the app. Preserve the existing manifest ID. Central setup tested a development installation. Cross-site installation, distribution and live proposal delivery remain unverified.
 
 1. Central setup manages the authenticated Forge installation following [Forge setup](https://developer.atlassian.com/platform/forge/getting-started/). See JIRA-DEMO.md for the hand-off.
 2. Open **Last Drive** in the [Jira project page](https://developer.atlassian.com/platform/forge/manifest-reference/modules/jira-project-page/). The project page automatically loads Jira. Empty or inaccessible projects offer explicit sample mode. To test live import, prepare issues in one project with two labels each, for example `last-drive` and `ld-20-eu-42-h3-0-45`.
 3. Label tokens after `ld` are duration minutes, region (eu/us/any), software (41/42/any), hardware (h2/h3/any), earliest start and latest finish in minutes after 09:00. Use multiples of five in the two-hour horizon. Use standard English priorities Highest/High → P1, Medium → P2, Low/Lowest → P3. Unsupported priorities, incomplete pages and malformed configurations fail the whole import.
 4. Initial load and **Load Jira** run [enhanced JQL search](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issue-search/) as the current user through [requestJira](https://developer.atlassian.com/platform/forge/apis-reference/ui-api-bridge/requestJira/). The project ID comes from Forge context. The query selects up to one page of 100 labeled issues. Fleet details start with synthetic defaults. Check them before use. Draft edits stay in memory and do not edit Jira fields. Reloading discards a live draft.
-5. **Review plan** lets the coordinator choose an imported issue and site-local shift date. Check that all plan identifiers and times may be shared with everyone who can read that issue. **Confirm & post** sends a single [ADF comment](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issue-comments/) using the user's permissions. No bulk updates or automatic retries. Verify uncertain responses in Jira before retrying. Repeated confirmations can post duplicate comments. Reimport if Jira changed during planning. Exit draft returns to the saved sample.
+5. **Review plan** lets the coordinator choose an imported issue and site-local shift date. Check that all plan identifiers and times may be shared with everyone who can read that issue. **Confirm & post** sends a single [ADF comment](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issue-comments/) using the user's permissions. Today and Tomorrow use the browser calendar. Verify the site date before confirming. The app compares fresh Jira scheduling inputs with the original import, then reads the returned comment ID and checks the full text. Open the receipt to verify it in Jira. This is a proposal only. An uncertain response blocks another attempt for the identical proposal in this browser. Check Jira manually. A known ID is only read again. Clearing browser storage, changing the proposal or using another device bypasses this protection. Search indexing lag and concurrent edits can still leave a stale plan. Exit draft returns to the saved sample.
 
 ### Read-only MCP tool
 
-The [Rovo MCP](https://developer.atlassian.com/platform/forge/manifest-reference/modules/rovo-mcp/) GET action simulate-withdrawal takes vehicleId and a numeric projectId string, or explicit sample mode. Last Drive Coordinator also invokes explain-test to evaluate unassigned requests and alternative allocations. Neither action writes to Jira or reads unsaved edits. Deployment and live discovery remain unverified.
+The [Rovo MCP](https://developer.atlassian.com/platform/forge/manifest-reference/modules/rovo-mcp/) GET action simulate-withdrawal takes vehicleId and a numeric projectId string, or explicit sample mode. Last Drive Coordinator also invokes explain-test to evaluate unassigned requests and alternative allocations. Neither action writes to Jira or reads unsaved edits. Central setup verified live Rovo and an MCP invocation. See [evidence](EVIDENCE.md) for remaining checks.
 
-The pinned @forge/manifest 13.11.0 rejects app.rovo. Atlassian lists January 5, 2027 as the enforcement date. When using a supporting CLI, add the following under app per the [metadata reference](https://developer.atlassian.com/platform/forge/manifest-reference/), update the local validator, and revalidate before deployment.
-
-```yaml
-rovo:
-  tag: lastdrv
-  description: Simulate prototype withdrawal in a sample infotainment test fleet.
-  keywords: [automotive, scheduling, withdrawal]
-```
+The registered manifest includes [app.rovo discovery metadata](https://developer.atlassian.com/platform/forge/manifest-reference/). Central setup reported successful remote lint and deployment with this field in a scratch copy using Forge CLI 16.2.0. The pinned offline schema predates this field. The local check tests the metadata separately and validates the remaining manifest against that schema. Central setup must lint and deploy this build.
 
 ## Submission readiness
 

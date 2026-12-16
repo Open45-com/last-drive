@@ -1,3 +1,4 @@
+import { localDate } from '../src/delivery.js'
 import { practiceHost } from './practice-fixture.js'
 import { requests } from '../src/sample.js'
 import { execFileSync } from 'node:child_process'
@@ -62,16 +63,34 @@ try {
             cloudId: 'abc-123',
             extension: { project: { id: '10203', key: 'AUTO' } },
           }
+        if (method === 'navigate') {
+          window.opened = args
+          return true
+        }
         if (method === 'fetchProduct') {
           if (window.mode === 'practice')
             return window.practiceApi(args.restPath, args.fetchRequestInit)
           console.log('mock:' + args.restPath)
-          const body = JSON.stringify({
-            issues: window.mode === 'empty' ? [] : issues,
-          })
+          const post = args.restPath.endsWith('/comment')
+          if (post && window.mode === 'ambiguous') throw Error('Lost response')
+          if (post) window.comment = JSON.parse(args.fetchRequestInit.body).body
+          const body = JSON.stringify(
+            post
+              ? { id: '712' }
+              : args.restPath.endsWith('/comment/712')
+                ? { id: '712', body: window.comment }
+                : {
+                    issues: window.mode === 'empty' ? [] : issues,
+                  },
+          )
           return {
             body,
-            status: window.mode === 'deny' ? 403 : 200,
+            status:
+              window.mode === 'deny' || (post && window.mode === 'denyWrite')
+                ? 403
+                : post
+                  ? 201
+                  : 200,
             statusText: 'OK',
             headers: { 'content-type': 'application/json' },
           }
@@ -227,15 +246,39 @@ try {
     .waitFor()
   const submit = button('Confirm & post to AUTO-1')
   assert.ok(await submit.isDisabled())
+  for (const [offset, name] of ['Today', 'Tomorrow'].entries()) {
+    await button(name).click()
+    assert.equal(
+      await app.getByLabel('Shift date').inputValue(),
+      localDate(offset),
+    )
+    assert.ok(await submit.isEnabled())
+  }
   await app.getByLabel('Shift date').fill('2026-12-19')
+  await capture('proposal')
   await app.getByText('Close', { exact: true }).click()
   assert.deepEqual(calls, ['/rest/api/3/search/jql'])
   await button('Review plan').click()
+  await submit.evaluate((el) => {
+    el.click()
+    el.click()
+  })
+  await app.getByText(/Proposal posted and verified/).waitFor()
+  await capture('receipt')
+  await button('Open comment 712').click()
+  assert.equal(
+    await frame.evaluate(() => window.opened.url),
+    '/browse/AUTO-1?focusedCommentId=712',
+  )
+  await button('Review plan').click()
   await submit.click()
-  await app.getByText(/Proposal posted/).waitFor()
+  await app.getByText(/Already posted/).waitFor()
   assert.deepEqual(calls, [
     '/rest/api/3/search/jql',
+    '/rest/api/3/search/jql',
     '/rest/api/3/issue/AUTO-1/comment',
+    '/rest/api/3/issue/AUTO-1/comment/712',
+    '/rest/api/3/issue/AUTO-1/comment/712',
   ])
   await button('Load Jira').click()
   await frame.evaluate(() => {
@@ -270,11 +313,22 @@ try {
   await button('Review plan').click()
   await app.getByLabel('Shift date').fill('2026-12-20')
   await frame.evaluate(() => {
-    window.mode = 'deny'
+    window.mode = 'denyWrite'
   })
   await submit.click()
   await app.getByText(/Jira returned 403/).waitFor()
   assert.equal(await app.locator('.block').count(), 24)
+  await frame.evaluate(() => {
+    window.mode = 'ambiguous'
+  })
+  const countPosts = () => calls.filter((x) => x.endsWith('/comment')).length
+  const before = countPosts()
+  for (let i = 0; i < 2; i++) {
+    await button('Review plan').click()
+    await submit.click()
+    await app.getByText(/Delivery uncertain/).waitFor()
+    assert.equal(countPosts(), before + 1)
+  }
   // Rerender in a clean isolated project. No network requests leave the mock host.
   await frame.evaluate(() => {
     window.mode = 'practice'

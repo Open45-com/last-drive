@@ -27,7 +27,8 @@ import '@fontsource-variable/inter/index.css'
 import '@fontsource/ibm-plex-mono/latin-500.css'
 import { fleet, requests } from './sample'
 import { schedule, comparePlans, time, changes, slot, validate } from './engine'
-import { EmptyProject, loadProject, proposal, publish } from './jira'
+import { localDate, validDate, publish } from './delivery.js'
+import { EmptyProject, loadProject, proposal } from './jira'
 import Vehicle from './Vehicle'
 import './style.css'
 
@@ -377,6 +378,8 @@ function App() {
     [live, source] = useState(null),
     [notice, say] = useState(''),
     [busy, lock] = useState(false)
+  const sending = useRef(false)
+  const [receipt, setReceipt] = useState(null)
   const [target, select] = useState(''),
     [date, day] = useState('')
   useEffect(() => {
@@ -387,6 +390,7 @@ function App() {
           if (!context.extension?.project?.id) throw Error('Missing project')
           const client = {
             request: b.requestJira,
+            router: b.router,
             cloudId: context.cloudId,
             invoke: b.invoke,
             rovo: b.rovo,
@@ -417,6 +421,7 @@ function App() {
     update(changes(rows, schedule(next.cars, next.jobs)))
     set(next)
     say('')
+    setReceipt(null)
     close()
     if (!live)
       try {
@@ -430,6 +435,7 @@ function App() {
     apply({ ...state, [key]: state[key].map((x) => (x.id === v.id ? v : x)) })
   }
   function reset() {
+    setReceipt(null)
     if (!live)
       try {
         localStorage.removeItem(storage)
@@ -445,6 +451,7 @@ function App() {
     close()
   }
   async function load(client = bridge) {
+    setReceipt(null)
     entry('loading')
     lock(true)
     try {
@@ -468,9 +475,16 @@ function App() {
     }
   }
   async function send() {
+    if (sending.current) return
+    sending.current = true
     lock(true)
+    say('')
+    setReceipt(null)
     try {
-      await publish({
+      const result = await publish({
+        projectId: bridge.id,
+        cloudId: bridge.cloudId,
+        saved: bridge.saved,
         request: bridge.request,
         confirmed: true,
         target,
@@ -479,12 +493,13 @@ function App() {
         rows,
         date,
       })
-      say('Proposal posted to ' + target + '. Assignments are unchanged.')
+      setReceipt(result)
       open(null)
     } catch (e) {
-      say(e.message + ' Check Jira before retrying.')
+      say(e.message)
       open(null)
     } finally {
+      sending.current = false
       lock(false)
     }
   }
@@ -646,6 +661,30 @@ function App() {
             focus={focus}
             edit={open}
           />
+        )}
+        {receipt && (
+          <div className={'notice delivery ' + receipt.state} role="status">
+            <span>{receipt.text}</span>
+            <button
+              onClick={() =>
+                bridge.router
+                  .open(
+                    '/browse/' +
+                      receipt.target +
+                      (receipt.id ? '?focusedCommentId=' + receipt.id : ''),
+                  )
+                  .catch(() =>
+                    say(
+                      'Open ' + receipt.target + ' in Jira to check delivery.',
+                    ),
+                  )
+              }
+            >
+              {receipt.id
+                ? 'Open comment ' + receipt.id
+                : 'Check ' + receipt.target}
+            </button>
+          </div>
         )}
         {notice && (
           <p className="notice" role="status">
@@ -848,6 +887,7 @@ function App() {
                 <label>
                   Destination
                   <select
+                    disabled={busy}
                     value={target}
                     onChange={(e) => select(e.target.value)}
                   >
@@ -860,18 +900,39 @@ function App() {
                   Shift date
                   <input
                     type="date"
+                    disabled={busy}
+                    min="0001-01-01"
+                    max="9999-12-31"
                     value={date}
                     onChange={(e) => day(e.target.value)}
                   />
                 </label>
               </section>
+              <div className="dateChoices">
+                <small>Use your local date</small>
+                {[0, 1].map((offset) => (
+                  <button
+                    key={offset}
+                    disabled={busy}
+                    aria-pressed={date === localDate(offset)}
+                    onClick={() => day(localDate(offset))}
+                  >
+                    {offset ? 'Tomorrow' : 'Today'}
+                  </button>
+                ))}
+              </div>
+              {date && !validDate(date) && (
+                <p role="alert">Select a valid calendar date.</p>
+              )}
             </>
           ) : (
             <p className="notice">
               Sample preview only. Jira publishing is disabled.
             </p>
           )}
-          <pre>{proposal(rows, date || 'Sample shift')}</pre>
+          <pre>
+            {proposal(rows, date || (live ? 'Choose a date' : 'Sample shift'))}
+          </pre>
           <footer>
             <button disabled={busy} onClick={close}>
               Close
@@ -879,11 +940,11 @@ function App() {
             {live && (
               <button
                 className="primary"
-                disabled={busy || !date}
+                disabled={busy || !validDate(date)}
                 onClick={send}
               >
                 <Send />
-                Confirm & post to {target}
+                {busy ? 'Checking delivery…' : 'Confirm & post to ' + target}
               </button>
             )}
           </footer>
