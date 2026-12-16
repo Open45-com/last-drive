@@ -92,6 +92,6 @@ permissions:
     styles:
       - unsafe-inline
 app:
-  id: ari:cloud:ecosystem::app/8f3ad586-d925-4c65-97ad-84a0a7be4e78
+  id: ari:cloud:ecosystem::app/fe1305d9-0733-4dea-b29d-6d980473ab0a
   runtime:
     name: nodejs22.x
