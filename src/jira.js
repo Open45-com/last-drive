@@ -1,5 +1,7 @@
 import { slot, verify, validate } from './engine.js'
 
+export class EmptyProject extends Error {}
+
 export async function loadProject(request, projectId) {
   if (!/^\d+$/.test(String(projectId)))
     throw Error('Open Last Drive in a Jira project.')
@@ -20,8 +22,10 @@ export async function loadProject(request, projectId) {
   const data = await response.json()
   if (data.nextPageToken || data.isLast === false)
     throw Error('Too many requests. Narrow the last-drive label to one page.')
-  if (!data.issues?.length)
-    throw Error(
+  if (!Array.isArray(data?.issues))
+    throw Error('Jira did not return a request list.')
+  if (!data.issues.length)
+    throw new EmptyProject(
       'No visible last-drive requests. Check the labels and your Browse Projects permission.',
     )
   const jobs = data.issues.map(({ key: id, fields: f, id: issueId }) => {

@@ -1144,3 +1144,94 @@ dialog footer {
     grid-column: 1/-1;
   }
 }
+
+.onboard .hero {
+  margin: 20px 0 24px;
+}
+.onboard .heroText {
+  padding: 20px;
+  max-width: 64%;
+  font-size: 13px;
+}
+.onboard .hero h2 {
+  margin: 6px 0;
+  font-size: 22px;
+}
+.onboard .vehicle {
+  right: 2%;
+  width: 35%;
+}
+.onboard .actions {
+  margin-top: 12px;
+}
+.onboard h2 {
+  margin: 0;
+}
+.onboard p {
+  padding: 0;
+  margin: 10px 0 16px;
+}
+.onboard {
+  margin-top: 20px;
+}
+.onboard li,
+.onboard .inline {
+  overflow-wrap: anywhere;
+}
+.onboard ol {
+  margin: 14px 0;
+  padding-left: 26px;
+}
+.onboard li {
+  padding: 6px 0;
+  font-size: 13px;
+}
+.onboard .warning {
+  padding: 12px 15px;
+  background: #fff4dc;
+  color: #734b09;
+  border-radius: 8px;
+  font-size: 13px;
+}
+.onboard .inline {
+  line-height: 1.45;
+}
+.onboard footer {
+  flex-wrap: wrap;
+}
+.manual {
+  margin-top: 18px;
+  font-size: 13px;
+}
+.manual summary {
+  cursor: pointer;
+  color: #205c91;
+  font-weight: 600;
+}
+.manual textarea {
+  width: 100%;
+  height: 155px;
+  resize: vertical;
+  font:
+    12px/1.6 'IBM Plex Mono',
+    monospace;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #f5f8fb;
+}
+@media (max-width: 600px) {
+  .entry {
+    padding: 16px;
+    margin: 10px auto;
+  }
+  .onboard .heroText {
+    max-width: none;
+  }
+  .onboard .vehicle {
+    width: 70%;
+  }
+  .entry footer {
+    flex-wrap: wrap;
+  }
+}

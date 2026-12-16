@@ -1,3 +1,4 @@
+import { practiceHost } from './practice-fixture.js'
 import { requests } from '../src/sample.js'
 import { execFileSync } from 'node:child_process'
 import { chromium } from 'playwright'
@@ -11,6 +12,16 @@ try {
   const p = await b.newPage({ viewport: { width: 1000, height: 1020 } })
   p.setDefaultTimeout(5000)
   const calls = []
+  const setup = practiceHost()
+  await p.exposeFunction('practiceApi', async (path, options) => {
+    const { status, body } = await setup.request(path, options)
+    if (body.key) body.key = body.key.replace('LAB-', 'AUTO-')
+    return {
+      status,
+      body: JSON.stringify(body),
+      headers: { 'content-type': 'application/json' },
+    }
+  })
   p.on('console', (msg) => {
     if (msg.text().startsWith('mock:')) calls.push(msg.text().slice(5))
   })
@@ -52,6 +63,8 @@ try {
             extension: { project: { id: '10203', key: 'AUTO' } },
           }
         if (method === 'fetchProduct') {
+          if (window.mode === 'practice')
+            return window.practiceApi(args.restPath, args.fetchRequestInit)
           console.log('mock:' + args.restPath)
           const body = JSON.stringify({
             issues: window.mode === 'empty' ? [] : issues,
@@ -238,6 +251,11 @@ try {
   await app
     .getByText('No visible last-drive requests.', { exact: false })
     .waitFor()
+  assert.equal(
+    await app.getByText('Create a practice shift in this project').count(),
+    1,
+  )
+  await capture('empty')
   await button('Explore sample data').click()
   await app.getByText('Sample data', { exact: true }).waitFor()
   await frame.evaluate(() => {
@@ -257,6 +275,55 @@ try {
   await submit.click()
   await app.getByText(/Jira returned 403/).waitFor()
   assert.equal(await app.locator('.block').count(), 24)
+  // Rerender in a clean isolated project. No network requests leave the mock host.
+  await frame.evaluate(() => {
+    window.mode = 'practice'
+  })
+  await button('Load Jira').click()
+  await button('Reload project').click()
+  const start = button('Create a practice shift in this project')
+  const confirm = button('Confirm 5 issues and 1 link')
+  await start.click()
+  await confirm.waitFor()
+  assert.ok(await confirm.isDisabled())
+  assert.equal(await app.locator('.onboard li').count(), 5)
+  await capture('review')
+  await button('Cancel').click()
+  assert.equal(setup.writes.length, 0)
+  await start.click()
+  await app.getByRole('checkbox').check()
+  // A concurrent tab holds the project lock. Confirmation must not write.
+  await frame.evaluate(async () => {
+    await new Promise((resolve) =>
+      navigator.locks.request(
+        'last-drive.practice.v1.abc-123.10203',
+        () =>
+          new Promise((release) => {
+            window.releaseLock = release
+            resolve()
+          }),
+      ),
+    )
+  })
+  await confirm.click()
+  await app.getByText(/already running in another tab/).waitFor()
+  assert.equal(setup.writes.length, 0)
+  await frame.evaluate(() => window.releaseLock())
+  await button('Load Jira').click()
+  await start.click()
+  await app.getByRole('checkbox').check()
+  await confirm.click()
+  await app.getByText(/linked AUTO-5 to AUTO-2/).waitFor()
+  assert.equal(setup.writes.length, 6)
+  await button('Load Jira').click()
+  await start.click()
+  await app.getByText(/already attempted/).waitFor()
+  assert.equal(setup.writes.length, 6)
+  await app.getByText('Copy setup fields for manual creation').click()
+  assert.match(
+    await app.getByLabel('Practice issue fields').inputValue(),
+    /ld-20-eu-42-h3-0-45/,
+  )
   console.log(
     'Mock Forge iframe import, cancel and explicit confirmation passed.',
   )

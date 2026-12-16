@@ -1,3 +1,4 @@
+import Practice from './Practice.jsx'
 import { linkedLookup } from './contextData.js'
 import { FleetChecks, Outcome } from './Impact.jsx'
 import { returnPlan } from './analysis.js'
@@ -26,7 +27,7 @@ import '@fontsource-variable/inter/index.css'
 import '@fontsource/ibm-plex-mono/latin-500.css'
 import { fleet, requests } from './sample'
 import { schedule, comparePlans, time, changes, slot, validate } from './engine'
-import { loadProject, proposal, publish } from './jira'
+import { EmptyProject, loadProject, proposal, publish } from './jira'
 import Vehicle from './Vehicle'
 import './style.css'
 
@@ -386,6 +387,7 @@ function App() {
           if (!context.extension?.project?.id) throw Error('Missing project')
           const client = {
             request: b.requestJira,
+            cloudId: context.cloudId,
             invoke: b.invoke,
             rovo: b.rovo,
             id: context.extension.project.id,
@@ -460,7 +462,7 @@ function App() {
       entry('ready')
     } catch (e) {
       say(e.message)
-      entry('failed')
+      entry(e instanceof EmptyProject ? 'empty' : 'failed')
     } finally {
       lock(false)
     }
@@ -518,7 +520,18 @@ function App() {
             <i />
             Last Drive
           </div>
-          {enter === 'loading' ? (
+          {enter === 'empty' ? (
+            <Practice
+              client={bridge}
+              reload={() => load()}
+              explore={() => {
+                if (live) reset()
+                say('')
+                set(sample)
+                entry('ready')
+              }}
+            />
+          ) : enter === 'loading' ? (
             <p role="status">Loading visible Jira test requests…</p>
           ) : (
             <>
@@ -532,6 +545,7 @@ function App() {
               </p>
               <footer>
                 <button
+                  className="primary"
                   onClick={() => {
                     if (live) reset()
                     say('')
@@ -541,7 +555,7 @@ function App() {
                   Explore sample data
                 </button>
                 {bridge && (
-                  <button className="primary" onClick={() => load()}>
+                  <button className="jiraLoad" onClick={() => load()}>
                     Load Jira
                   </button>
                 )}

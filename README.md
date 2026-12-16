@@ -8,6 +8,10 @@ At 09:00, the only EU prototype running software 4.2 on H3 leaves in 45 minutes.
 
 Follow the [Jira installation hand-off, agent prompts and live checks](JIRA-DEMO.md). The primary flow uses hosted Forge Custom UI, Jira requests, Teamwork Graph and Rovo. Central setup owns registration and deployment. See the [unpublished Marketplace draft](MARKETPLACE.md).
 
+### Empty Jira projects
+
+Choose **Explore sample data** for a complete 30-request demo with no writes. In a private test project, **Create a practice shift in this project** runs read-only checks, then previews four Tasks, one Bug and a Relates link. Only the separate confirmation writes. See [judge instructions and submission draft](SUBMISSION.md) for access requirements, duplicate limits and recovery. An expandable manual guide supplies copy-ready fields if automatic setup is unavailable.
+
 ## Run locally
 
 Use Node 22.14 or newer in the Node 22 line and npm. In PowerShell:
