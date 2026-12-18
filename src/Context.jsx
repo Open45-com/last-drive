@@ -20,7 +20,11 @@ export function Context({ bridge, job, compact = false }) {
     return (
       <small>
         {linked
-          ? (result.source === 'graph' ? 'Teamwork Graph' : 'Jira REST') +
+          ? (linked.verified
+              ? 'Jira link · Teamwork Graph verified title'
+              : result.source === 'graph'
+                ? 'Teamwork Graph'
+                : 'Jira REST') +
             ' · ' +
             linked.key +
             ' · ' +
@@ -38,6 +42,7 @@ export function Context({ bridge, job, compact = false }) {
             {x.type} · {x.key}
           </b>{' '}
           {x.summary}
+          {x.verified && <small>Title verified by Teamwork Graph</small>}
           <small>Owner · {x.owner}</small>
         </div>
       ))}

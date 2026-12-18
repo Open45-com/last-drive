@@ -1,5 +1,7 @@
 # Last Drive
 
+When Forge reports `OperationNotSupported` for the hierarchy filter, Jira supplies the links. The app checks up to five linked titles through Teamwork Graph `objects` as the viewer. A verified title requires a matching site, issue ID, key and summary. It confirms the record title only. Jira remains the source of the relationship.
+
 **Codegeist 2026 · Apps for Specialized Industries · Automotive**
 
 At 09:00, the only EU prototype running software 4.2 on H3 leaves in 45 minutes. Which infotainment defects can the team still reproduce? Last Drive compares two schedules, shows who loses a test window and prepares a proposal for a Jira project.

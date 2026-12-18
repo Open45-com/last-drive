@@ -1,6 +1,20 @@
 export async function contextFor(invoke, job) {
   try {
     const data = await invoke('linked-defects', { issueId: job.issueId })
+    if (data?.verifiedTitles?.length) {
+      const items = (job.fallback || []).map((item) => ({
+        ...item,
+        verified: data.verifiedTitles.some(
+          (v) => v.key === item.key && v.title === item.summary,
+        ),
+      }))
+      if (items.some((item) => item.verified))
+        return {
+          source: 'jira',
+          items,
+          message: 'Jira REST links · Teamwork Graph title checks',
+        }
+    }
     if (
       data?.source === 'graph' &&
       Array.isArray(data.items) &&

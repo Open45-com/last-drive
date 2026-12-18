@@ -75,6 +75,30 @@ test('resolver uses Forge viewer identity, server cloud ID and tenant-tested lin
   assert.equal(result.more, false)
   assert.deepEqual(logs, [{ status: 200, reason: 'success', count: 1 }])
 })
+test('a title check keeps the Jira link and never verifies an edited summary', async () => {
+  const result = await readLinks(
+    { context, payload },
+    async () =>
+      response({
+        errors: [{ extensions: { classification: 'OperationNotSupported' } }],
+      }),
+    null,
+    () => {},
+    async () => [{ key: 'AUTO-32', title: 'Audio' }],
+  )
+  const view = await contextFor(async () => result, {
+    issueId: '1234',
+    fallback: [
+      { key: 'AUTO-32', summary: 'Audio' },
+      { key: 'AUTO-32', summary: 'Changed' },
+    ],
+  })
+  assert.equal(view.source, 'jira')
+  assert.deepEqual(
+    view.items.map((item) => item.verified),
+    [true, false],
+  )
+})
 test('Graph sanitizes failure diagnostics and never returns partial restricted data', async () => {
   const errors = [
     {

@@ -6,6 +6,7 @@ export const query = `query LastDrive_Links($id: ID!) {
 }`
 
 const codes = new Set([
+  'OperationNotSupported',
   'FORBIDDEN',
   'UNAUTHORIZED',
   'UNAUTHENTICATED',
@@ -40,6 +41,7 @@ export async function readLinks(
   request,
   hydrate,
   log = (entry) => console.info('last-drive.graph', entry),
+  checkLinked,
 ) {
   let status = 0
   const fail = (reason, error) => {
@@ -80,7 +82,17 @@ export async function readLinks(
       return fail(response.ok ? 'invalid_json' : 'http_error')
     }
     if (!response.ok) return fail('http_error', body?.errors?.[0])
-    if (body?.errors?.length) return fail('graphql_error', body.errors[0])
+    if (body?.errors?.length) {
+      const failed = fail('graphql_error', body.errors[0])
+      if (
+        checkLinked &&
+        body.errors[0]?.extensions?.classification === 'OperationNotSupported'
+      ) {
+        const verified = await checkLinked(tenant, payload.issueId, request)
+        if (verified.length) return { ...failed, verifiedTitles: verified }
+      }
+      return failed
+    }
     const connection = body?.data?.jiraWorkItemHierarchy
     if (!Array.isArray(connection?.edges)) return fail('missing_connection')
     const prefix = 'ari:cloud:jira:' + tenant + ':issue/'
